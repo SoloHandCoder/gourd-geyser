@@ -27,15 +27,16 @@ fn everyone_with_an_account() {
 }
 #[test]
 fn over_a_bad_network() {
-    let mut net = Net::new(|_| ());
-    net.trouble = 15;
     // a login with a big skin
     for i in 0..3 {
+        let mut net = Net::new(|_| ());
+        // the client's half of WebRTC waits up to a minute after some losses in a row, as it's usual
+        net.trouble = if i == 0 { 8 } else { 15 };
         let mut a = Account::real(service(), &format!("Far{i}"), 1 + i);
         a.client["SkinData"] = json!("QUJD".repeat(100_000));
         if i == 0 { net.web(a, 2259).unwrap() } else { net.rak(a, 2193) };
+        net.joined(1);
     }
-    net.joined(3);
 }
 #[test]
 fn server_list() {

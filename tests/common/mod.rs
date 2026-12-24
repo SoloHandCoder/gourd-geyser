@@ -28,6 +28,7 @@ pub struct Net {
     late: Vec<(Instant, bool, SocketAddr, Vec<u8>)>,
     /// What the plugin wanted from the game.
     pub done: Vec<Do>,
+    addresses: u16,
     /// Makes additional packets for the server from one that a client sent.
     pub attacker: Option<Box<dyn FnMut(&[u8]) -> Vec<Vec<u8>>>>,
     /// The longest time that the server took for one packet.
@@ -43,20 +44,23 @@ impl Net {
         let mut server = Server::new(settings, Secret::new(), java.into(), 0, time);
         server.keys = ServiceKeys::read(ISSUER, &service().keys());
         assert!(server.keys.is_some());
-        Self { server, clients: vec![], start: Instant::now(), trouble: 0, late: vec![], done: vec![], attacker: None, slowest: Duration::ZERO, quiet: false }
+        Self { server, clients: vec![], start: Instant::now(), trouble: 0, late: vec![], done: vec![], addresses: 0, attacker: None, slowest: Duration::ZERO, quiet: false }
     }
     pub fn now(&self) -> u64 {
         self.start.elapsed().as_millis() as u64
     }
-    fn address(&self) -> SocketAddr {
-        SocketAddr::from(([198, 51, 100, 1 + self.clients.len() as u8 % 250], 40000 + self.clients.len() as u16))
+    /// A new one each time, because the server may still send something to the client before.
+    fn address(&mut self) -> SocketAddr {
+        self.addresses += 1;
+        SocketAddr::from(([198, 51, 100, (self.addresses % 250) as u8 + 1], 40000 + self.addresses % 20000))
     }
     pub fn rak(&mut self, account: Account, protocol: u32) -> usize {
         let mut c = Client::rak(account, protocol);
         if let Way::Rak(r) = &mut c.way {
             r.lenient = self.attacker.is_some();
         }
-        self.clients.push((self.address(), c));
+        let at = self.address();
+        self.clients.push((at, c));
         self.clients.len() - 1
     }
     /// The status and text of the answer.

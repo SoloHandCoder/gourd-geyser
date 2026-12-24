@@ -9,6 +9,8 @@ fn phone(h: &Host, v: u32) -> Phone {
     p.command("gamerule spawn_mobs false");
     p.command("fill ~-4 ~ ~-4 ~4 ~6 ~4 air");
     p.sync();
+    // changed blocks come after the answer
+    p.ticks(3);
     p
 }
 /// All kinds of entities at once, in every version: whatever the server sends has to fit to the last byte.
@@ -26,8 +28,13 @@ fn all_entities() {
             let before: Vec<u64> = p.world.entities.keys().copied().collect();
             p.command(&format!("summon {k} ~2 ~1 ~2 {{NoAI:1b,NoGravity:1b,Tags:[\"x\"],CustomName:\"Bob\"}}"));
             p.sync();
-            p.ticks(1);
-            here += p.world.entities.keys().any(|e| !before.contains(e)) as u32;
+            let new = |p: &Phone| p.world.entities.keys().any(|e| !before.contains(e));
+            for _ in 0..10 {
+                if !new(&p) {
+                    p.ticks(1);
+                }
+            }
+            here += new(&p) as u32;
             p.command("effect give @e[tag=x] glowing 5");
             p.command("damage @e[tag=x,limit=1] 1");
             p.command("tp @e[tag=x] ~-2 ~2 ~ 50 20");
@@ -105,7 +112,7 @@ fn chests_and_furnaces() {
         p.set_block(at_block, "chest");
         p.command(&format!("item replace block {} {} {} container.4 with diamond 7", x + 2, y, z));
         let w = p.open(at_block);
-        assert_eq!(p.world.window, Some((w, 0, at_block)));
+        assert_eq!(p.world.window, Some((w, 0, at_block)), "clicked {at_block:?}, stands at {:?}", p.world.pos);
         let gem = p.world.slot(w as u64, 4);
         assert_eq!((gem.id, gem.count), (p.world.items["diamond"], 7));
         assert!(p.ask(&[shift(0, 3, at(place::WINDOW, 4, &gem), at(place::HOTBAR, 2, &nothing))]));
