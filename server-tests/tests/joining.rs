@@ -77,3 +77,51 @@ fn dimensions_and_dying() {
         assert_eq!(p.world.dimension, 0);
     }
 }
+/// A world like players have it, with caves, water and many biomes, compared with what the server knows.
+#[test]
+fn a_real_world() {
+    let h = host_with("view_distance = 6", |c| {
+        c.world_type = "normal".into();
+        c.gamemode = "creative".into();
+    });
+    // Bedrock's numbers
+    let known = [
+        ("ocean", 0), ("plains", 1), ("desert", 2), ("forest", 4), ("taiga", 5), ("swamp", 6), ("river", 7), ("nether_wastes", 8), ("the_end", 9),
+        ("beach", 16), ("jungle", 21), ("deep_ocean", 24), ("birch_forest", 27), ("dark_forest", 29), ("savanna", 35), ("deep_dark", 190),
+        ("dripstone_caves", 188), ("lush_caves", 187), ("crimson_forest", 179), ("warped_forest", 180), ("soul_sand_valley", 178),
+    ];
+    for v in VERSIONS {
+        let mut p = Phone::join(&h, &format!("Phone{v}"), v);
+        for (number, dimension) in ["overworld", "the_nether", "the_end"].into_iter().enumerate() {
+            p.command(&format!("execute in {dimension} run tp @s 8 100 8"));
+            p.keys.push(key::START_FLYING);
+            let all = |p: &Phone| (-1..=1).all(|x| (-1..=1).all(|z| p.world.chunks.get(&(x, z)).is_some_and(|c| !c.biomes.is_empty())));
+            p.until("the chunks", |p| p.world.dimension == number as i64 && p.world.feet()[0] == 8.5 && all(p));
+            // first come empty ones, so that the client can leave its waiting screen
+            while ![[-9, -9], [-9, 25], [25, -9], [25, 25], [8, 8]].iter().all(|[x, z]| p.asks(&format!("loaded {x} 60 {z}"))) {
+                p.ticks(5);
+            }
+            p.ticks(40);
+            let air = p.set_block([8, 110, 8], "stone");
+            let air = (p.set_block([8, 110, 8], "air"), air).0;
+            let (mut right, mut solid) = (0, 0);
+            for i in 0..40i64 {
+                let [x, z] = [i * 7 % 40 - 14, i * 13 % 40 - 14];
+                let y = 5 + i * 11 % 85;
+                let is_air = p.world.block([x, y, z], 0).is_none_or(|b| b == air);
+                solid += !is_air as u32;
+                assert_eq!(p.asks(&format!("block {x} {y} {z} #air")), is_air, "{v} {dimension} {x} {y} {z}");
+                let low = if dimension == "overworld" { -64 } else { 0 };
+                let c = &p.world.chunks[&(x >> 4, z >> 4)];
+                let biome = c.biomes[((y - low) >> 4) as usize][((x & 15) << 8 | (z & 15) << 4 | y & 15) as usize];
+                if let Some((name, _)) = known.iter().find(|k| k.1 == biome) {
+                    right += 1;
+                    assert!(p.asks(&format!("biome {x} {y} {z} {name}")), "{v} {dimension} {x} {y} {z} isn't {name}");
+                }
+            }
+            println!("{v} {dimension}: {solid} of 40 are blocks, {right} biomes compared");
+            assert!(dimension == "the_end" || solid > 5);
+        }
+        p.leave();
+    }
+}

@@ -7,7 +7,7 @@ use crate::nbt::Tag;
 use crate::session::Session;
 use std::collections::HashMap;
 
-/// 16×16×16 blocks or 4×4×4 biomes: a list of the kinds in it, and for each place its number in the list.
+/// 16×16×16 blocks or biomes: a list of the kinds in it, and for each place its number in the list.
 #[derive(Clone, Debug, Default)]
 pub struct Palette {
     kinds: Vec<u16>,
@@ -95,7 +95,8 @@ impl Chunk {
         for _ in 0..dim.java_height / 16 {
             let _counts = (d.i16()?, d.i16()?);
             chunk.sections.push(Palette::read(&mut d, 4096, 4, 8)?);
-            biomes.push(Palette::read(&mut d, 64, 1, 3)?);
+            // one for every block since Java 26, no longer for 4×4×4
+            biomes.push(Palette::read(&mut d, 4096, 1, 8)?);
         }
         Ok((chunk, biomes))
     }
@@ -196,10 +197,7 @@ impl Game {
                 continue;
             }
             let last = now.0.len() - 1;
-            storage(w, &now.0, |i| {
-                let (x, z, y) = (i >> 8, i >> 4 & 15, i & 15);
-                s.index((y >> 2) << 4 | (z >> 2) << 2 | x >> 2).min(last)
-            });
+            storage(w, &now.0, |i| s.index(turn(i)).min(last));
             before = Some(now);
         }
     }
