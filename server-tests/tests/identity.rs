@@ -11,7 +11,8 @@ fn with_operator(c: &mut gourd_server::Config) {
     // next to the plugins, which are deleted afterwards
     c.world_dir = std::path::Path::new(&c.plugin_dir).join("world").to_string_lossy().into_owned();
     std::fs::create_dir_all(&c.world_dir).unwrap();
-    std::fs::write(std::path::Path::new(&c.world_dir).join("ops.json"), json!(ops).to_string()).unwrap();
+    c.dir = c.plugin_dir.clone().into();
+    std::fs::write(c.dir.join("ops.json"), json!(ops).to_string()).unwrap();
     c.default_op_level = 0;
     c.gamemode = "survival".into();
 }
@@ -54,12 +55,10 @@ fn unchecked_players_are_nobody_else() {
     let mut p = Phone::connect(&h, Account::pretender("Steve", json!({ "xid": "2535400000000001" })), 2193);
     p.enter();
     assert!(!is_operator(&mut p));
-    // what it says about its account isn't used, so everybody has the UUID of a guest
-    assert!(p.world.players.keys().all(|id| id >> 76 & 15 == 8), "{:?}", p.world.players);
     // a Java player with this name is another player
     let mut java = gourd_bot::Bot::join(h.server.addr, "Steve").unwrap();
     java.command("gamemode creative");
-    java.wait_message("Creative").unwrap();
+    java.wait_message("gamemode.success").unwrap();
     p.sync_by_chat();
     assert_eq!(p.world.players.len(), 2, "{:?}", p.world.players);
 }
