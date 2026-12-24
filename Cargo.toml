@@ -1,0 +1,55 @@
+[package]
+name = "gourd-geyser"
+version = "0.1.0"
+edition = "2024"
+description = "Lets Minecraft Bedrock Edition players join a Gourd server"
+repository = "https://github.com/SoloHandCoder/gourd-geyser"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+gourd-plugin = { git = "https://github.com/SoloHandCoder/gourd" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+miniz_oxide = "0.9"
+sha1 = { version = "0.11", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+hmac = "0.13"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "alloc"] }
+p384 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "alloc"] }
+crypto-bigint = { version = "0.7", default-features = false, features = ["alloc"] }
+sctp-proto = { version = "0.11", default-features = false }
+bytes = "1"
+
+# Outside of the server (tests, fuzzing) there is no plugin host that knows AES and randomness.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+aes-gcm = "0.10"
+aes = "0.8"
+ctr = "0.9"
+getrandom = "0.3"
+
+[dev-dependencies]
+bedrock-client = { path = "client" }
+rand = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# The tests with a real server are a package of their own, because they build the whole server.
+[workspace]
+members = ["client"]
+exclude = ["server-tests"]

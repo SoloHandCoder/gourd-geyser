@@ -1,0 +1,35 @@
+gourd-geyser
+Copyright (c) 2026 SoloHandCoder, MIT license (see LICENSE)
+
+This project would not exist without the work of others.
+
+GeyserMC/mappings (https://github.com/GeyserMC/mappings), MIT license
+  tools/make_data.py reads its tables of blocks, items, biomes, sounds and particles. The files in data/ are made from them.
+GeyserMC/Geyser (https://github.com/GeyserMC/Geyser), MIT license
+  Which packets a Bedrock client needs in which order, and what Java's things are called on Bedrock, was learned from it. Some
+  tables were taken over from it.
+
+  The MIT License
+
+  Copyright (c) 2019-2026 GeyserMC. http://geysermc.org
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+  files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+  modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+  Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+  WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+  COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+  ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+CloudburstMC/Protocol and CloudburstMC/Network (https://github.com/CloudburstMC), Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0). The layouts of Bedrock's packets were compared with them, field by field. No
+  code of theirs is part of this project.
+
+Minecraft is a trademark of Mojang Synergies AB. This project contains facts about the game (names, numbers and the structure
+of data), but none of its code, pictures, sounds or texts. It is not an official Minecraft product, and neither approved by nor
+associated with Mojang or Microsoft.
