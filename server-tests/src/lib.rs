@@ -324,6 +324,12 @@ impl Phone {
         self.until("the answer to a command", |p| p.world.heard(&word));
         self.world.texts.retain(|t| !t.1.contains(&word));
     }
+    /// The same for players who can't use `/tellraw`.
+    #[track_caller]
+    pub fn sync_by_chat(&mut self) {
+        self.command("me was here");
+        self.until("the answer to a command", |p| p.world.heard("was here"));
+    }
     pub fn action(&mut self, what: i64) {
         let o = Out::default().num(self.world.me).zig(what);
         self.client.send(36, (0..7).fold(o, |o, _| o.zig(0)));
