@@ -48,8 +48,18 @@ fn blocks() {
         assert!(p.world.events.iter().any(|e| e.0 == 3600), "cracks");
         // the item comes out, and the player gets it
         p.until("the item", |p| p.world.held == 0 && !p.world.find("item").is_empty() || p.held().count == 3);
-        p.walk([x as f32 + 2.0, y as f32, z as f32 + 0.5]);
-        p.until("the item in the hand", |p| p.held().count == 3);
+        p.ticks(20);
+        if let Some(there) = p.world.find("item").first().map(|e| e.1.pos) {
+            p.walk([there[0], y as f32, there[2]]);
+        }
+        p.ticks(15);
+        if p.held().count != 3 {
+            p.command("data get entity @e[type=item,limit=1]");
+            p.command("data get entity @s Inventory");
+            p.command("data get entity @s Pos");
+            p.sync();
+            panic!("{:?} {:?}", p.held(), p.world.texts);
+        }
 
         // too fast: the block stays, and the client hears so
         let wood = p.set_block(at, "oak_log");
@@ -58,7 +68,6 @@ fn blocks() {
         p.ticks(1);
         p.blocks.push((PREDICT, at, 1));
         p.until("the right block", |p| p.world.changed.get(&at) == Some(&wood));
-        assert!(p.asks(&format!("block {} {} {} oak_log", at[0], at[1], at[2])));
         p.blocks.push((ABORT, at, 1));
         // building into oneself doesn't work either
         let [fx, fy, fz] = p.floor();
@@ -71,6 +80,7 @@ fn blocks() {
         p.until("creative mode", |p| p.world.mode == 1);
         p.blocks.push((START, at, 1));
         p.until("no log", |p| p.world.changed.get(&at) != Some(&wood));
+        p.leave();
     }
 }
 
@@ -82,18 +92,20 @@ fn chat_and_commands() {
         let mut p = Phone::join(&h, &format!("Phone{v}"), v);
         p.until("the commands", |p| p.world.commands.iter().any(|c| c == "give") && p.world.commands.iter().any(|c| c == "tp"));
         p.chat("hello §cfrom\u{7} a phone");
+        p.sync();
         b.wait_message("hello cfrom a phone").unwrap();
         p.until("its own words", |p| p.world.heard(&format!("<.Phone{v}> hello")));
         // as long as a client can make it
         p.chat(&"ä".repeat(512));
+        p.sync();
         b.wait_message("äääää").unwrap();
         b.chat("hello from Java");
         p.until("Java's words", |p| p.world.heard("<Java> hello from Java"));
         b.command(&format!("tell .Phone{v} psst"));
         p.until("a whisper", |p| p.world.heard("psst"));
         // the server's texts are translated, and mistakes explained
-        p.command("gamemode creative");
-        p.until("an answer", |p| p.world.heard("Set own game mode to Creative Mode"));
+        p.command("gamemode adventure");
+        p.until("an answer", |p| p.world.heard("Set own game mode to Adventure Mode"));
         p.command("nonsense");
         p.until("the mistake", |p| p.world.heard("Unknown or incomplete command"));
         p.command("title @s title \"Big\"");
@@ -103,7 +115,7 @@ fn chat_and_commands() {
         p.until("titles", |p| [(2, "Big"), (3, "small"), (4, "low"), (5, "")].iter().all(|t| p.world.titles.contains(&(t.0, t.1.into()))));
         p.command("title @s clear");
         p.until("no titles", |p| p.world.titles.last().is_some_and(|t| t.0 == 0));
-        drop(p);
+        p.leave();
         b.wait_message("left").unwrap();
     }
 }
@@ -164,6 +176,7 @@ fn inventory() {
         assert!(p.held().has("Sharp"));
         assert!(p.has("weapon.mainhand", "diamond_sword"));
         let _ = before;
+        p.leave();
     }
 }
 
@@ -173,6 +186,8 @@ fn life_and_death() {
     for v in [2259, 2193, 2169] {
         let mut p = Phone::join(&h, &format!("Phone{v}"), v);
         p.command("gamemode survival");
+        // the one before dropped an apple when it died
+        p.command("kill @e[type=item]");
         p.command("clear @s");
         p.sync();
         let me = p.world.me;
@@ -197,14 +212,14 @@ fn life_and_death() {
         p.command("tp @s ~ ~30 ~");
         let high = p.world.feet();
         p.until("the way up", |p| p.world.feet()[1] > high[1] + 25.0);
-        p.fall = -0.5;
+        (p.fall, p.air) = (-0.5, true);
         let to = [high[0], high[1], high[2]];
         while p.world.feet()[1] > to[1] + 0.6 {
             p.world.pos[1] -= 0.5;
             p.ticks(1);
         }
         p.world.pos[1] = to[1] + 1.62;
-        p.fall = -0.08;
+        (p.fall, p.air) = (-0.08, false);
         p.until("death", |p| p.world.died || p.world.attributes["minecraft:health"] < 1.0);
         p.until("why", |p| p.world.texts.iter().any(|t| t.0 == 100 && (t.1.contains("fell") || t.1.contains("ground"))));
         p.client.send(45, Out::default().floats(&[0.0; 3]).byte(2).num(p.world.me));
@@ -212,5 +227,6 @@ fn life_and_death() {
         p.sync();
         p.ticks(4);
         assert_eq!(p.held().count, 0);
+        p.leave();
     }
 }

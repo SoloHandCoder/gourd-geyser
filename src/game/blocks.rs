@@ -194,6 +194,9 @@ impl Game {
             }
             _ => 0,
         };
+        if n > 0 {
+            self.broke(at);
+        }
         s.to_java("player_action", JavaWriter::new().varint(action).pos(at).u8(face.clamp(0, 5) as u8).varint(n));
     }
 

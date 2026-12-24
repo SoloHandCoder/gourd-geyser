@@ -696,6 +696,9 @@ impl World {
                             r.maybe(In::int);
                             r.many(|r| {
                                 (r.byte(), r.byte(), r.byte());
+                                if v < 2193 {
+                                    r.is(In::yes, true);
+                                }
                                 r.maybe(In::zig);
                                 r.text();
                                 r.maybe(In::text);
@@ -910,16 +913,11 @@ impl World {
         r.is(In::num, 0);
     }
     fn scores(&mut self, r: &mut In) {
-        // clients from 26.44 on say so with another version text
-        let late = self.protocol >= 2169;
         let list = r.many(|r| {
             let kind = r.num();
             let _word = r.text();
             let line = r.zig();
             if kind == 0 {
-                if late {
-                    r.is(In::yes, true);
-                }
                 return (r.maybe(In::text).unwrap_or_default(), line, None);
             }
             let board = r.text();

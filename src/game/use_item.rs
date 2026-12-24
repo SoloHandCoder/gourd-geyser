@@ -52,11 +52,8 @@ fn changes(r: &mut Reader, old: bool) -> Result<Vec<Change>, Bad> {
     Ok(list)
 }
 /// The number of the request that these changes belong to, if any.
-fn legacy(r: &mut Reader, old: bool) -> Result<(), Bad> {
+fn legacy(r: &mut Reader) -> Result<(), Bad> {
     r.var()?;
-    if old && !r.bool()? {
-        return Ok(());
-    }
     if r.bool()? {
         for _ in 0..r.count(2)?.min(100) {
             (r.u8()?, r.blob()?);
@@ -90,18 +87,17 @@ fn click(r: &mut Reader, protocol: u32) -> Result<Click, Bad> {
 impl Game {
     pub fn item_use_in_input(&mut self, s: &mut Session, r: &mut Reader) -> Result<(), Bad> {
         let old = s.protocol < versions::V26_50;
-        legacy(r, old)?;
-        if old {
-            (r.bool()?, r.bool()?);
+        legacy(r)?;
+        if !old || r.bool()? && r.bool()? {
+            changes(r, old)?;
         }
-        changes(r, old)?;
         let c = click(r, s.protocol)?;
         self.click(s, c);
         Ok(())
     }
     pub fn transaction(&mut self, s: &mut Session, r: &mut Reader) -> Result<(), Bad> {
         let old = s.protocol < versions::V26_50;
-        legacy(r, old)?;
+        legacy(r)?;
         if old {
             r.bool()?;
         }
@@ -177,7 +173,7 @@ impl Game {
         let java = s.java.clone();
         let held = self.held().clone();
         let name = Java::name(&java.items, held.id);
-        if c.action <= 1 && c.item != self.data.item(held.id).id {
+        if c.action <= 1 && c.item != (if held.is_empty() { 0 } else { self.data.item(held.id).id }) {
             s.debug(|| format!("clicks with item {}, but holds {name}", c.item));
             self.resend_held(s);
             if c.action == 0 {
@@ -206,7 +202,7 @@ impl Game {
                 let point = c.point.map(|p| p.clamp(0.0, 1.0));
                 let w = JavaWriter::new().varint(0).pos(c.at).varint(c.face).f32(point[0]).f32(point[1]).f32(point[2]);
                 s.to_java("use_item_on", w.bool(false).bool(false).varint(self.dig.sequence));
-                self.asked_for(c.at, c.face);
+                self.asked_for(s.now, c.at, c.face);
                 let cauldron = java.state(self.block(c.at)).is_some_and(|b| b.name.ends_with("cauldron"));
                 let on_water = name.ends_with("_boat") || name.ends_with("_raft") || matches!(name, "lily_pad" | "frogspawn" | "glass_bottle");
                 // Java does this by looking, not by clicking

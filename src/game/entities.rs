@@ -321,8 +321,8 @@ impl Game {
             }
             "hurt_animation" | "damage_event" => {
                 let id = r.varint()?;
-                // both come for one hit; Java shows the player's own with the first, all others with the second
-                if (id == self.me) == (name == "hurt_animation") || !self.entities.all.contains_key(&id) {
+                // the first one only says from where the player was hit
+                if name == "damage_event" && (id == self.me || self.entities.all.contains_key(&id)) {
                     self.entity_event(s, id, 2, 0);
                 }
             }
@@ -691,7 +691,7 @@ impl Game {
         let list = self.entities.frames.iter().filter(|(p, _)| (p[0] >> 4, p[2] >> 4) == (x, z)).map(|(_, id)| *id);
         self.entities.changed.extend(list);
     }
-    pub fn block_changed(&mut self, _s: &mut Session, pos: [i32; 3], _state: i32) {
+    pub fn block_changed(&mut self, pos: [i32; 3]) {
         if let Some(id) = self.frame_at(pos) {
             self.entities.changed.insert(id);
         }

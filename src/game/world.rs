@@ -263,7 +263,11 @@ impl Game {
         if was.map(|b| &b.name) != is.map(|b| &b.name) {
             c.tiles.remove(&pos);
         }
-        self.block_changed(s, pos, now);
+        self.block_changed(pos);
+        if was.map(|b| &b.name) != is.map(|b| &b.name) && is.is_some_and(|b| !b.air) && self.placed_here(s.now, pos) {
+            // Java's server only plays it to the others
+            self.place_sound(s, pos, now);
+        }
         self.update_block(s, pos, self.data.block(now), 0);
         let wet = |b: Option<&crate::java::State>| b.is_some_and(|b| b.wet);
         if wet(was) != wet(is) {

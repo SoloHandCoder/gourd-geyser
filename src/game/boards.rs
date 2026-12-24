@@ -201,8 +201,8 @@ impl Game {
         let gone: Vec<i64> = old.iter().filter(|(i, l)| new.get(i) != Some(l)).map(|l| *l.0).collect();
         if !gone.is_empty() {
             let mut w = Writer::new();
-            // since 26.44 there is one more byte
-            let late = s.protocol > versions::V26_40 || s.client.is_at_least(26, 44);
+            // only 26.44 has one more byte
+            let late = s.protocol == versions::V26_40 && s.client.is_at_least(26, 44);
             w.list(gone.iter(), |w, i| {
                 w.uvar(REMOVE).str("remove").var64(*i);
                 if late {

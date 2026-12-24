@@ -99,8 +99,8 @@ impl Game {
         }
         event(s, 2001, at.map(|c| c as f32 + 0.5), self.data.block(state) as i32);
     }
-    pub fn place_sound(&self, s: &mut Session, at: [i32; 3]) {
-        let block = self.data.block(self.block(at)) as i32;
+    pub fn place_sound(&self, s: &mut Session, at: [i32; 3], state: i32) {
+        let block = self.data.block(state) as i32;
         let mut w = Writer::new();
         w.str("place").vec3(at.map(|c| c as f32 + 0.5)).var(block).str("").bool(false).bool(false).i64(-1).bool(false);
         s.send(ids::LevelSoundEvent, &w);

@@ -122,6 +122,9 @@ class Docs:
 
     def read(self, o, r, path):
         name = ""
+        if o.get("$ref", "").endswith("ItemStackNetIdVariant.json"):
+            # a plain "integer" there; both libraries read it like this
+            return r.small(True, 32) if "Compression" in o.get("x-serialization-options", []) else r.fixed("i")
         if path.rsplit("/", 1)[-1] in LISTS and "$ref" in o:
             for i in range(r.small(False, 32)):
                 self.read(o, r, f"{path}/{i}")
@@ -181,8 +184,9 @@ class Docs:
             n = low if low is not None and low == high else self.count(o, r)
             if high is not None and n > high:
                 raise Wrong(f"{n} entries, but {high} are allowed")
+            options = {"x-serialization-options": o["x-serialization-options"]} if "Enum-as-Value" in o.get("x-serialization-options", []) else {}
             for i in range(n):
-                self.read(o["items"], r, f"{path}/{i}")
+                self.read({**o["items"], **options}, r, f"{path}/{i}")
         elif kind == "string":
             n = len(r.take(self.count(o, r)))
             if n > o.get("maxLength", n):

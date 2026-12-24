@@ -109,6 +109,10 @@ impl Window {
         }
         self.menu.slots.get(i as usize).map(|s| (s.0, s.1, self.menu.ui))
     }
+    /// The place where new things appear isn't a slot for the client.
+    pub fn shows_result(&self, i: u8) -> bool {
+        self.menu.slots.get(i as usize).is_some_and(|s| s.1 == 50)
+    }
     pub fn enchantment(&self, net: u32) -> Option<i32> {
         self.enchantments.iter().position(|e| *e == net && net != 0).map(|i| i as i32)
     }
@@ -209,6 +213,7 @@ impl Game {
     }
     /// The window is gone for the server.
     fn leave_window(&mut self, s: &mut Session) {
+        self.hurry(s);
         let Some(w) = self.inventory.window.take() else { return };
         if w.open {
             s.send(ids::ContainerClose, Writer::new().u8(w.id).u8(w.menu.kind).bool(true));
@@ -226,6 +231,7 @@ impl Game {
     pub fn closes(&mut self, s: &mut Session, r: &mut Reader) -> Result<(), Bad> {
         let (id, kind, _) = (r.u8()?, r.u8()?, r.bool()?);
         s.debug(|| format!("closes window {id}"));
+        self.hurry(s);
         let shown = self.inventory.shown.take();
         match &self.inventory.window {
             // 255: the client couldn't open it

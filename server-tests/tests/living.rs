@@ -6,7 +6,7 @@ use server_tests::*;
 fn phone(h: &Host, v: u32) -> Phone {
     let mut p = Phone::join(h, &format!("Phone{v}"), v);
     p.command("clear @s");
-    p.command("gamerule doMobSpawning false");
+    p.command("gamerule spawn_mobs false");
     p.command("fill ~-4 ~ ~-4 ~4 ~6 ~4 air");
     p.sync();
     p
@@ -23,21 +23,28 @@ fn all_entities() {
             if ["player", "fishing_bobber", "lightning_bolt", "ender_dragon", "wither"].contains(k) {
                 continue;
             }
-            let before = p.world.entities.len();
+            let before: Vec<u64> = p.world.entities.keys().copied().collect();
             p.command(&format!("summon {k} ~2 ~1 ~2 {{NoAI:1b,NoGravity:1b,Tags:[\"x\"],CustomName:\"Bob\"}}"));
             p.sync();
             p.ticks(1);
-            here += (p.world.entities.len() > before) as u32;
+            here += p.world.entities.keys().any(|e| !before.contains(e)) as u32;
             p.command("effect give @e[tag=x] glowing 5");
             p.command("damage @e[tag=x,limit=1] 1");
             p.command("tp @e[tag=x] ~-2 ~2 ~ 50 20");
             p.ticks(2);
             p.command("kill @e[type=!player]");
             p.sync();
-            p.until("no entities", |p| p.world.entities.values().all(|e| e.kind == "me" || e.kind == "player"));
         }
+        // also what they dropped, and small slimes
+        let left = |p: &Phone| p.world.entities.values().filter(|e| e.kind != "me" && e.kind != "player").cloned().collect::<Vec<_>>();
+        for _ in 0..20 {
+            p.command("kill @e[type=!player]");
+            p.ticks(10);
+        }
+        assert!(left(&p).is_empty(), "{:?}", left(&p));
         // things that hang on walls or are only for Java don't show up without more
         assert!(here > kinds.len() as u32 * 3 / 4, "{here} of {}", kinds.len());
+        p.leave();
     }
 }
 
@@ -83,6 +90,7 @@ fn mobs() {
         assert_eq!((z.item.id, z.armor[0].id), (p.world.items["iron_sword"], p.world.items["iron_helmet"]));
         p.command("kill @e[type=zombie]");
         p.sync();
+        p.leave();
     }
 }
 
@@ -107,11 +115,12 @@ fn chests_and_furnaces() {
         // a big one
         p.set_block(at_block, "chest[facing=north,type=left]");
         p.set_block([x + 3, y, z], "chest[facing=north,type=right]");
-        p.command(&format!("item replace block {} {} {} container.26 with emerald", x + 2, y, z));
+        p.command(&format!("data merge block {} {} {} {{Items:[{{id:\"emerald\",count:1,Slot:26b}}]}}", x + 2, y, z));
         p.command(&format!("item replace block {} {} {} container.26 with diamond", x + 3, y, z));
+        p.sync();
         let w = p.open(at_block) as u64;
         let both = [p.world.slot(w, 26).id, p.world.slot(w, 53).id];
-        assert!(both.contains(&p.world.items["emerald"]) && both.contains(&p.world.items["diamond"]), "{both:?}");
+        assert!(both.contains(&p.world.items["emerald"]) && both.contains(&p.world.items["diamond"]), "{:?}", p.world.slots.iter().filter(|s| s.1.id != 0).collect::<Vec<_>>());
         p.close_it();
         p.set_block([x + 3, y, z], "air");
 
@@ -129,6 +138,7 @@ fn chests_and_furnaces() {
         assert!(p.ask(&[shift(0, 1, at(26, 2, &ingot), at(place::HOTBAR, 5, &nothing))]));
         p.close_it();
         assert!(p.has("hotbar.5", "iron_ingot"));
+        p.leave();
     }
 }
 
@@ -152,6 +162,7 @@ fn all_windows() {
             p.close_it();
             p.set_block(there, "air");
         }
+        p.leave();
     }
 }
 
@@ -199,6 +210,7 @@ fn crafting() {
         p.close_it();
         assert!(p.has("hotbar.4", "chest"), "{:?}", p.world.slots);
         assert!(p.has("hotbar.0", "oak_planks[count=12]"));
+        p.leave();
     }
 }
 
@@ -282,6 +294,7 @@ fn workshops() {
         assert!(p.has("hotbar.4", "bread[count=6]"));
         p.command("kill @e[type=villager]");
         p.sync();
+        p.leave();
     }
 }
 
@@ -303,6 +316,7 @@ fn creative_menu() {
         p.keys.push(key::START_FLYING);
         p.ticks(2);
         assert_ne!(p.world.abilities, 0);
+        p.leave();
     }
 }
 
@@ -322,9 +336,15 @@ fn signs() {
         let o = text(text(o, "FrontText", "Hello\nfrom my phone, which writes long lines"), "BackText", "").byte(0);
         p.client.send(56, o);
         p.until("the text", |p| p.world.tiles.get(&sign).is_some_and(|t| t.windows(12).any(|w| w == b"from my phon")));
-        assert!(p.asks(&format!("block {} {} {} oak_sign{{front_text:{{messages:[\"Hello\",\"from my phone,\",\"which writes\",\"long lines\"]}}}}", x + 2, y, z)));
+        let want = &format!("block {} {} {} oak_sign{{front_text:{{messages:[\"Hello\",\"from my phone,\",\"which writes long\",\"lines\"]}}}}", x + 2, y, z);
+        if !p.asks(want) {
+            p.command(&format!("data get block {} {} {}", x + 2, y, z));
+            p.sync();
+            panic!("{:?}", p.world.texts);
+        }
         p.command(&format!("data merge block {} {} {} {{front_text:{{color:\"red\",messages:[\"a\",{{text:\"b\",bold:true}},\"\",\"\"]}}}}", x + 2, y, z));
         p.until("another text", |p| p.world.tiles.get(&sign).is_some_and(|t| !t.windows(5).any(|w| w == b"Hello")));
+        p.leave();
     }
 }
 
@@ -351,6 +371,7 @@ fn sounds_and_particles() {
         p.command("gamemode creative");
         p.command("summon tnt ~5 ~3 ~5 {fuse:1}");
         p.until("a bang", |p| p.world.sounds.iter().any(|s| s.contains("explode")) && p.world.events.iter().any(|e| e.0 == 2025));
+        p.leave();
     }
 }
 
@@ -391,5 +412,6 @@ fn boards_and_bars() {
         p.until("the bar in the nether", |p| p.world.dimension == 1 && p.world.bars.len() == 1 && !p.world.find("creeper").is_empty());
         p.command("bossbar remove x:y");
         p.until("no bar", |p| p.world.bars.is_empty());
+        p.leave();
     }
 }

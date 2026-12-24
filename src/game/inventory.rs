@@ -7,12 +7,13 @@
 use super::windows::Window;
 use super::Game;
 use super::blocks::act;
+use crate::host::Ms;
 use crate::io::{Bad, Reader, Writer};
 use crate::items::{Shown, Stack};
 use crate::java::{JavaReader, JavaWriter};
 use crate::session::Session;
 use crate::{ids, versions};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
@@ -76,8 +77,15 @@ pub struct Inventory {
     ping: i64,
     /// The server hasn't seen everything yet. Until it answers this ping, what it says is about the past.
     waiting: Option<i64>,
+    answered: bool,
+    /// Requests that need to know what the server makes of the ones before.
+    later: VecDeque<Request>,
     /// Clicks on blocks that the server hasn't answered yet.
-    clicks: Vec<(i32, [i32; 3], i32, i32)>,
+    clicks: Vec<(i32, [i32; 3], i32)>,
+    /// Those that the server has worked on. What changed comes a moment later.
+    settled: Vec<(i32, [i32; 3], i32)>,
+    /// Where the player may just have put a block.
+    placed: Vec<([i32; 3], Ms)>,
 }
 /// A slot the way a client names it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,6 +203,8 @@ struct Made {
     /// Taken by the server's cursor, but not given to the client yet.
     left: i32,
     creative: bool,
+    /// So many there can be, if that is known.
+    most: Option<i32>,
 }
 
 impl Game {
@@ -255,7 +265,8 @@ impl Game {
             Place::Me(_) => return,
             Place::Cursor => (124, 0),
             Place::Own(i) => match self.inventory.window.as_ref().filter(|w| w.open).and_then(|w| Some((w, w.slot(i)?))) {
-                Some((_, (_, 50, _))) | None => return,
+                None => return,
+                Some((w, _)) if w.shows_result(i) => return,
                 Some((w, (_, n, ui))) => (if ui { 124 } else { w.id as u32 }, n),
             },
         };
@@ -299,7 +310,7 @@ impl Game {
             return;
         }
         // Bedrock's order
-        let mut order: Vec<(u8, u8)> = (0..n).filter_map(|i| Some((w.slot(i)?.1, i))).filter(|o| o.0 != 50).collect();
+        let mut order: Vec<(u8, u8)> = (0..n).filter_map(|i| Some((w.slot(i)?.1, i))).filter(|o| !w.shows_result(o.1)).collect();
         order.sort_unstable();
         let padding = (0..w.padding()).map(|_| Place::Own(255));
         let places: Vec<Place> = order.into_iter().map(|o| Place::Own(o.1)).chain(padding).collect();
@@ -332,7 +343,32 @@ impl Game {
         [1, 2, 3, 4].map(Place::Me).into_iter().for_each(|p| self.send_slot(s, p));
     }
     pub fn inventory_tick(&mut self, s: &mut Session) {
+        // the client has already used up the item and drawn the block
+        let done = std::mem::take(&mut self.inventory.settled);
+        for (_, at, face) in &done {
+            self.resend_block(s, *at);
+            if *face >= 0 {
+                self.resend_block(s, super::use_item::beside(*at, *face));
+            }
+        }
+        if done.iter().any(|d| d.2 >= 0) {
+            self.resend_held(s);
+        }
+        if std::mem::take(&mut self.inventory.answered) {
+            self.compare(s);
+        }
+        while self.inventory.waiting.is_none()
+            && let Some(q) = self.inventory.later.pop_front()
+        {
+            self.answer(s, &q);
+        }
         self.window_tick(s);
+    }
+    /// Does what was put off, whatever the server says.
+    pub fn hurry(&mut self, s: &mut Session) {
+        for q in std::mem::take(&mut self.inventory.later) {
+            self.answer(s, &q);
+        }
     }
 
     // ---- from the server ----
@@ -423,8 +459,9 @@ impl Game {
             }
             "pong_response" => {
                 if self.inventory.waiting == Some(r.i64()?) {
+                    // what changed may come right after this, so the rest happens in the next tick
                     self.inventory.waiting = None;
-                    self.compare(s);
+                    self.inventory.answered = true;
                 }
             }
             "set_held_slot" => {
@@ -439,19 +476,7 @@ impl Game {
                 let clicks = std::mem::take(&mut self.inventory.clicks);
                 let (done, rest): (Vec<_>, _) = clicks.into_iter().partition(|c| c.0 <= n);
                 self.inventory.clicks = rest;
-                // the client has already used up the item and drawn the block
-                for (_, at, face, before) in &done {
-                    let beside = super::use_item::beside(*at, *face);
-                    self.resend_block(s, *at);
-                    self.resend_block(s, beside);
-                    // Java's server only plays it to the others
-                    if self.block(beside) != *before && java.state(self.block(beside)).is_some_and(|b| !b.air) {
-                        self.place_sound(s, beside);
-                    }
-                }
-                if !done.is_empty() {
-                    self.resend_held(s);
-                }
+                self.inventory.settled.extend(done);
             }
             "cooldown" => {
                 let (group, ticks) = (r.id()?, r.varint()?);
@@ -463,11 +488,24 @@ impl Game {
         Ok(())
     }
     /// The player clicked a block, so the client has to be told what became of it.
-    pub fn asked_for(&mut self, at: [i32; 3], face: i32) {
+    pub fn asked_for(&mut self, now: Ms, at: [i32; 3], face: i32) {
         if self.inventory.clicks.len() < 100 {
-            let before = self.block(super::use_item::beside(at, face));
-            self.inventory.clicks.push((self.dig.sequence, at, face, before));
+            self.inventory.clicks.push((self.dig.sequence, at, face));
+            self.inventory.placed.retain(|p| now < p.1 + 2000);
+            self.inventory.placed.extend([(at, now), (super::use_item::beside(at, face), now)]);
         }
+    }
+    /// The player broke a block, or believes so.
+    pub fn broke(&mut self, at: [i32; 3]) {
+        if self.inventory.clicks.len() < 100 {
+            self.inventory.clicks.push((self.dig.sequence, at, -1));
+        }
+    }
+    /// If the player clicked there a moment ago. True only once.
+    pub fn placed_here(&mut self, now: Ms, at: [i32; 3]) -> bool {
+        let before = self.inventory.placed.len();
+        self.inventory.placed.retain(|p| p.0 != at || now >= p.1 + 2000);
+        self.inventory.placed.len() < before
     }
 
     // ---- wishes of the client ----
@@ -511,9 +549,35 @@ impl Game {
     }
     pub fn stack_request(&mut self, s: &mut Session, r: &mut Reader) -> Result<(), Bad> {
         let q = read_request(r, s.protocol)?;
+        for a in &q.actions {
+            if let Action::Rename(i) = a
+                && let Some(name) = usize::try_from(*i).ok().and_then(|i| q.texts.get(i))
+                && self.mode != 3
+            {
+                self.name_item(s, name);
+                self.wait_for_server(s);
+            }
+        }
+        if self.inventory.later.len() < 100 && (!self.inventory.later.is_empty() || self.inventory.waiting.is_some() && self.needs_result(&q)) {
+            self.inventory.later.push_back(q);
+        } else {
+            self.answer(s, &q);
+        }
+        Ok(())
+    }
+    /// If it takes something that only the server knows.
+    fn needs_result(&self, q: &Request) -> bool {
+        let menu = self.inventory.window.as_ref().map_or("", |w| w.menu.name);
+        q.actions.iter().any(|a| match a {
+            Action::Make | Action::Rename(_) => true,
+            Action::Recipe(_, _, from_pack) => !from_pack && !matches!(menu, "merchant" | "enchantment" | "stonecutter"),
+            _ => false,
+        })
+    }
+    fn answer(&mut self, s: &mut Session, q: &Request) {
         let before = self.inventory.view.clone();
         let mut touched: Vec<(Place, Ref)> = vec![];
-        let result = if self.mode == 3 { Err("a spectator") } else { self.carry_out(s, &q, &mut touched) };
+        let result = if self.mode == 3 { Err("a spectator") } else { self.carry_out(s, q, &mut touched) };
         self.wait_for_server(s);
         let mut w = Writer::new();
         w.uvar(1).u8(result.is_err() as u8).var(q.id);
@@ -526,7 +590,7 @@ impl Game {
             s.send(ids::ItemStackResponse, &w);
             // the client goes back to what was before, and the server may have done a part
             self.inventory.view = before;
-            return Ok(());
+            return;
         }
         w.bool(true);
         let mut groups: Vec<(u8, Option<u32>)> = vec![];
@@ -550,12 +614,15 @@ impl Game {
                 let item = self.inventory.view.get(p);
                 let damage = item.part(&s.java, "damage").and_then(|d| d.number()).unwrap_or(0.0) as i32;
                 let count = item.count.clamp(0, 255) as u8;
-                w.u8(slot).u8(slot).u8(count).opt(Some(if count == 0 { 0 } else { net }), |w, n| _ = w.var(n));
+                w.u8(slot).u8(slot).u8(count);
+                if s.protocol < versions::V26_50 {
+                    w.bool(true);
+                }
+                w.opt(Some(net).filter(|_| count > 0), |w, n| _ = w.var(n));
                 w.str("").bool(false).var(damage);
             }
         }
         s.send(ids::ItemStackResponse, &w);
-        Ok(())
     }
     /// The slot that the client means. `None` is where new things appear.
     fn find(&self, r: Ref) -> Result<Option<Place>, Bad> {
@@ -613,14 +680,9 @@ impl Game {
                     made = Some(Made { item: Stack::new(id, count), creative: true, ..Made::default() });
                 }
                 Action::Recipe(n, times, from_pack) => made = self.start_recipe(s, *n, *times, *from_pack)?,
-                Action::Rename(i) => {
-                    if let Some(name) = usize::try_from(*i).ok().and_then(|i| q.texts.get(i)) {
-                        self.name_item(s, name);
-                    }
-                    made = new(self.result().clone());
-                }
                 Action::Loom(pattern) => made = new(self.weave(s, pattern)?),
-                Action::Make => made = new(self.result().clone()),
+                // the server knows the name already
+                Action::Make | Action::Rename(_) => made = new(self.result().clone()),
                 Action::Beacon(a, b) => {
                     let w = [*a, *b].iter().fold(JavaWriter::new(), |w, e| if *e == 0 { w.bool(false) } else { w.bool(true).varint(e - 1) });
                     s.to_java("set_beacon", w);
@@ -814,6 +876,12 @@ impl Game {
         if n <= 0 || m.item.is_empty() {
             return Err("nothing was made");
         }
+        if let Some(most) = &mut m.most {
+            *most -= n;
+            if *most < 0 {
+                return Err("there isn't enough for so many");
+            }
+        }
         if !there.is_empty() && !there.same(&m.item) {
             return Err("something else is there");
         }
@@ -883,7 +951,17 @@ impl Game {
                 let (recipe, item) = self.recipes.known(n).ok_or("no such recipe")?;
                 Ok(Some(Made { item, recipe: Some(recipe), ..Made::default() }))
             }
-            _ => Ok(Some(Made { item: self.result().clone(), ..Made::default() })),
+            _ => {
+                let grid = match menu {
+                    "" => 1..5,
+                    "crafting" => 1..10,
+                    _ => 0..0,
+                };
+                let place = |i| if menu.is_empty() { Place::Me(i) } else { Place::Own(i) };
+                let least = grid.map(|i| self.inventory.view.get(place(i)).count).filter(|n| *n > 0).min();
+                let item = self.result().clone();
+                Ok(Some(Made { most: least.map(|n| n * item.count), item, ..Made::default() }))
+            }
         }
     }
     /// A villager's offer, chosen in the old way.

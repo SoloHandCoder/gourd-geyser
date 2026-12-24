@@ -140,6 +140,7 @@ pub struct Phone {
     pub blocks: Vec<(i64, [i64; 3], i64)>,
     pub request: Option<Out>,
     pub fall: f32,
+    pub air: bool,
     /// Doesn't send where it is.
     pub still: bool,
     pub vehicle: Option<([f32; 2], u64)>,
@@ -215,6 +216,7 @@ impl Phone {
             blocks: vec![],
             request: None,
             fall: -0.08,
+            air: false,
             still: false,
             vehicle: None,
             requests: -1,
@@ -255,7 +257,7 @@ impl Phone {
         let w = &self.world;
         let old = w.protocol < 2193;
         let mut keys = std::mem::take(&mut self.keys);
-        if self.fall < 0.0 {
+        if !self.air {
             keys.push(key::ON_FLOOR);
         }
         if w.moves != self.moves {
@@ -369,7 +371,7 @@ impl Phone {
         let item = self.held();
         let block = self.world.block(at, 0).unwrap_or(0);
         let o = Out::default().zig(0);
-        let o = if v < 2193 { o.yes(true).yes(false).yes(true).num(2).yes(true).num(0) } else { o.yes(false).num(2).num(0) };
+        let o = if v < 2193 { o.yes(false).yes(true).num(2).yes(true).num(0) } else { o.yes(false).num(2).num(0) };
         let o = o.zig(action).byte(1).zig(at[0]).zig(at[1]).zig(at[2]).byte(face).zig(self.world.held as i64);
         let o = if v >= 2193 { o.byte(0) } else { o };
         let o = item.write(o).floats(&self.world.pos).floats(&click).num(block as u64).byte(1).byte(0);
@@ -380,7 +382,7 @@ impl Phone {
         let v = self.world.protocol;
         let item = self.held();
         let o = Out::default().zig(0);
-        let o = if v < 2193 { o.yes(true).yes(false).yes(true).num(3).yes(true).num(0) } else { o.yes(false).num(3).num(0) };
+        let o = if v < 2193 { o.yes(false).yes(true).num(3).yes(true).num(0) } else { o.yes(false).num(3).num(0) };
         let o = o.num(who).zig(action).zig(self.world.held as i64);
         let o = if v >= 2225 { o.byte(0) } else { o };
         let o = item.write(o).floats(&self.world.pos).floats(&[0.0, 1.0, 0.0]);
@@ -391,7 +393,7 @@ impl Phone {
         let v = self.world.protocol;
         let item = self.held();
         let o = Out::default().zig(0);
-        let o = if v < 2193 { o.yes(true).yes(false).yes(true).num(4).yes(true).num(0) } else { o.yes(false).num(4).num(0) };
+        let o = if v < 2193 { o.yes(false).yes(true).num(4).yes(true).num(0) } else { o.yes(false).num(4).num(0) };
         let o = item.write(o.zig(action).zig(self.world.held as i64)).floats(&self.world.pos);
         let o = if v >= 2225 { o.byte(0) } else { o };
         self.client.send(30, o);
@@ -408,6 +410,11 @@ impl Phone {
     }
     pub fn close(&mut self, window: u8) {
         self.client.send(47, Out::default().byte(window).byte(255).yes(false));
+    }
+    /// Makes place for the next one.
+    pub fn leave(mut self) {
+        self.command("kick @s");
+        self.farewell();
     }
     /// Waits for goodbye.
     #[track_caller]
