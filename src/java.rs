@@ -1,6 +1,7 @@
 //! What the Java side of the server calls things, and how its packets are read and written. Everything is looked up by name
 //! when the plugin starts, so a new version that moves numbers around does no harm.
 use crate::io::Bad;
+use crate::tables::Tables;
 use std::collections::HashMap;
 
 /// One state of a block, such as `oak_log[axis=y]`.
@@ -44,8 +45,24 @@ pub struct Java {
     pub recipe_displays: Vec<String>,
     pub slot_displays: Vec<String>,
     pub potions: Vec<String>,
+    /// Armor trims: materials and patterns.
+    pub trims: (Vec<String>, Vec<String>),
+    pub banners: Vec<String>,
+    pub paintings: Vec<String>,
+    pub songs: Vec<String>,
+    /// Kinds of arguments of commands.
+    pub arguments: Vec<String>,
+    /// Kinds of marks on maps.
+    pub map_marks: Vec<String>,
+    /// Registries of the kinds of animals, by name.
+    pub variants: HashMap<&'static str, Vec<String>>,
     pub texts: HashMap<String, String>,
+    pub tables: Tables,
+    /// Which items belong together, by the name of the tag.
+    pub item_tags: HashMap<String, Vec<i32>>,
 }
+/// Animals that have kinds.
+const VARIANTS: [&str; 7] = ["cat", "cow", "wolf", "frog", "pig", "chicken", "zombie_nautilus"];
 impl Java {
     /// `list` gives the names of a registry in order of their number, `states` all block states in the same way.
     pub fn new(list: &dyn Fn(&str) -> Vec<String>, states: Vec<String>, texts: HashMap<String, String>) -> Self {
@@ -62,28 +79,45 @@ impl Java {
             }
         };
         let items = list("item");
+        let (blocks, particles, entities) = (list("block"), list("particle_type"), list("entity_type"));
+        let tables = Tables::new(&items, &blocks, &particles, &entities);
+        let item_numbers: HashMap<String, i32> = numbers(&items);
+        let tag = |t: String| {
+            let of = list(&format!("tag/item/{t}")).iter().filter_map(|i| item_numbers.get(i).copied()).collect();
+            (t, of)
+        };
+        let item_tags = list("tag/item").into_iter().map(tag).collect();
         Self {
+            item_tags,
             s2c: list("packet/play_s2c"),
             c2s: numbers(&list("packet/play_c2s")),
             states: states.into_iter().map(state).collect(),
-            item_numbers: numbers(&items),
+            item_numbers,
             items,
             biomes: list("worldgen/biome"),
             dimensions: list("dimension_type"),
-            entities: list("entity_type"),
+            entities,
             block_entities: list("block_entity_type"),
             sounds: list("sound_event"),
-            particles: list("particle_type"),
+            particles,
             effects: list("mob_effect"),
             attributes: list("attribute"),
             menus: list("menu"),
             components: list("data_component_type"),
             enchantments: list("enchantment"),
-            blocks: list("block"),
+            blocks,
             recipe_displays: list("recipe_display"),
             slot_displays: list("slot_display"),
             potions: list("potion"),
+            trims: (list("trim_material"), list("trim_pattern")),
+            banners: list("banner_pattern"),
+            paintings: list("painting_variant"),
+            songs: list("jukebox_song"),
+            arguments: list("command_argument_type"),
+            map_marks: list("map_decoration_type"),
+            variants: VARIANTS.iter().map(|v| (*v, list(&format!("{v}_variant")))).collect(),
             texts,
+            tables,
         }
     }
     /// The number of a packet to the server, -1 if this version doesn't have it.

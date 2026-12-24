@@ -3,7 +3,9 @@ use super::{Session, Step};
 use crate::auth::{self, ServiceKeys};
 use crate::io::{Bad, Reader, Writer};
 use crate::{ids, versions};
+use crate::game::Skin;
 use serde_json::Value;
+use std::rc::Rc;
 
 /// What the client says about itself. Nobody checks any of it.
 #[derive(Clone, Debug, Default)]
@@ -13,8 +15,14 @@ pub struct Client {
     pub device: String,
     /// 1 mouse, 2 touch, 3 controller, 4 motion controller
     pub input: i64,
+    pub skin: Option<Rc<Skin>>,
 }
 impl Client {
+    /// Compares versions like "26.44" or "1.26.44".
+    pub fn is_at_least(&self, major: u32, minor: u32) -> bool {
+        let mut n = self.version.split('.').map(|p| p.parse::<u32>().unwrap_or(0)).skip_while(|n| *n == 1);
+        (n.next().unwrap_or(0), n.next().unwrap_or(0)) >= (major, minor)
+    }
     fn read(v: &Value) -> Self {
         let text = |key: &str| -> String { v[key].as_str().unwrap_or("?").chars().filter(|c| !c.is_control()).take(40).collect() };
         let systems = [
@@ -41,6 +49,7 @@ impl Client {
             language: text("LanguageCode"),
             device: format!("{system} ({})", text("DeviceModel")),
             input: v["CurrentInputMode"].as_i64().unwrap_or_default(),
+            skin: Skin::read(v).map(Rc::new),
         }
     }
 }

@@ -24,9 +24,13 @@ pub struct Bedrock {
     pub blocks: Vec<u32>,
     pub air: u32,
     pub water: u32,
+    /// Item frames, which are blocks in Bedrock, by direction: normal ones and glowing ones.
+    pub frames: [Vec<u32>; 2],
     /// By Java's number of the item.
     pub items: Vec<Item>,
     names: HashMap<String, i16>,
+    /// Shields are described with one number more than other items.
+    pub shield: i16,
     back: HashMap<(i16, u32), i32>,
     /// The Java item of every entry of the creative menu, by the number of the entry.
     pub creative: Vec<Option<i32>>,
@@ -89,6 +93,7 @@ impl Bedrock {
         }
         let of = |name: &str| known.get(name).map_or(0, |s| s[0]);
         let (air, water) = (of("air"), of("water"));
+        let frames = ["frame", "glow_frame"].map(|n| known.get(&format!("bedrock:{n}")).cloned().unwrap_or_default());
 
         let data = unpack(ITEMS);
         let mut r = Reader(&data);
@@ -198,7 +203,21 @@ impl Bedrock {
             }
         }
         Ok(Self {
-            protocol, blocks, air, water, items, names, back, creative, biomes, item_packet, creative_packet, biome_packet, entity_packet,
+            protocol,
+            blocks,
+            air,
+            water,
+            frames,
+            items,
+            shield: names.get("shield").copied().unwrap_or(0),
+            names,
+            back,
+            creative,
+            biomes,
+            item_packet,
+            creative_packet,
+            biome_packet,
+            entity_packet,
             block_properties,
         })
     }
@@ -211,6 +230,9 @@ impl Bedrock {
     /// The number of an item with a Bedrock name.
     pub fn named(&self, name: &str) -> i16 {
         self.names.get(name).copied().unwrap_or(0)
+    }
+    pub fn name_of(&self, id: i16) -> Option<&str> {
+        self.names.iter().find(|n| *n.1 == id).map(|n| n.0.as_str())
     }
     pub fn java_item(&self, id: i16, data: u32) -> Option<i32> {
         self.back.get(&(id, data)).or_else(|| self.back.get(&(id, 0))).copied()

@@ -6,6 +6,7 @@ pub mod account;
 pub mod bytes;
 pub mod rak;
 pub mod web;
+pub mod world;
 
 use account::{Account, un64};
 use aes::cipher::{KeyIvInit, StreamCipher};
@@ -44,6 +45,8 @@ pub struct Client {
     pub thief: bool,
     /// Every packet that came: number and content.
     pub seen: Vec<(u32, Vec<u8>)>,
+    /// All packets that it sent.
+    pub sent: Vec<(u32, Vec<u8>)>,
     out: Vec<u8>,
 }
 impl Client {
@@ -59,6 +62,7 @@ impl Client {
             bye: None,
             thief: false,
             seen: vec![],
+            sent: vec![],
             out: vec![],
         };
         c.send(193, Out::default().raw(&protocol.to_be_bytes()));
@@ -82,6 +86,7 @@ impl Client {
     }
     /// Packets collect until [`flush`](Self::flush) or the next [`tick`](Self::tick).
     pub fn send(&mut self, id: u32, content: Out) {
+        self.sent.push((id, content.0.clone()));
         let p = Out::default().num(id as u64).raw(&content.0).0;
         self.out = Out(std::mem::take(&mut self.out)).blob(&p).0;
     }

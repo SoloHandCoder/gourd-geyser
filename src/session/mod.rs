@@ -5,7 +5,9 @@ use crate::auth::{Identity, ServiceKeys};
 use crate::host::Ms;
 use crate::ids;
 use crate::io::Writer;
-use crate::java::Java;
+use crate::data::Bedrock;
+use crate::game::{Game, Skins};
+use crate::java::{Java, JavaWriter};
 use crate::server::{Do, Join, Link, Settings};
 use crate::wire::{Packet, Wire};
 use login::Client;
@@ -54,9 +56,11 @@ pub struct Session {
     out: Vec<Packet>,
     messages: Vec<Vec<u8>>,
     logged: u32,
+    game: Option<Box<Game>>,
+    pub skins: Skins,
 }
 impl Session {
-    pub fn new(id: u32, link: Link, address: SocketAddr, offer: Option<Identity>, java: Rc<Java>, settings: Settings, now: Ms) -> Self {
+    pub fn new(id: u32, (link, address): (Link, SocketAddr), offer: Option<Identity>, java: Rc<Java>, settings: Settings, skins: Skins, now: Ms) -> Self {
         Self {
             id,
             link,
@@ -78,6 +82,8 @@ impl Session {
             out: vec![],
             messages: vec![],
             logged: 0,
+            game: None,
+            skins,
         }
     }
     pub fn debug(&mut self, text: impl FnOnce() -> String) {
@@ -157,6 +163,10 @@ impl Session {
         if !matches!(self.step, Step::Playing | Step::Over(_)) && now > self.started + LOGIN_TIME {
             self.kick("Joining took too long.", "the login took longer than a minute");
         }
+        if let Some(mut g) = self.game.take() {
+            g.work(self);
+            self.game = Some(g);
+        }
     }
 
     /// Tells the client why it has to go. `why` is for the log.
@@ -181,7 +191,9 @@ impl Session {
         self.leave();
     }
     fn leave(&mut self) {
+        self.game = None;
         if std::mem::take(&mut self.joined) {
+            self.skins.borrow_mut().remove(&self.uuid.unwrap_or(0));
             self.actions.push(Do::Leave(self.id));
         }
     }
@@ -198,13 +210,17 @@ impl Session {
     }
 
     /// The login is done; the player gets this name and enters the game.
-    pub fn join(&mut self, name: String, uuid: u128) {
+    pub fn join(&mut self, name: String, uuid: u128, data: Rc<Bedrock>) {
         let (c, how) = (&self.client, if self.offer.is_some() { "NetherNet" } else { "RakNet" });
         self.actions.push(Do::Log(format!("{name} joins with Bedrock {} on {} over {how}", c.version, c.device)));
         self.name = name;
         self.uuid = Some(uuid);
         self.step = Step::Playing;
         self.joined = true;
+        self.game = Some(Box::new(Game::new(data)));
+        if let Some(skin) = self.client.skin.take() {
+            self.skins.borrow_mut().insert(uuid, skin);
+        }
         let join = Join {
             name: self.name.clone(),
             uuid,
@@ -214,11 +230,29 @@ impl Session {
         };
         self.actions.push(Do::Join(self.id, join));
     }
-    pub fn java(&mut self, now: Ms, _id: i32, _data: &[u8]) {
+    /// A packet from the Java side of the server.
+    pub fn java(&mut self, now: Ms, id: i32, data: &[u8]) {
         self.now = now;
-        self.kick("Playing isn't built yet.", "there is no game yet");
+        let Some(mut g) = self.game.take() else { return };
+        let java = self.java.clone();
+        let name = Java::name(&java.s2c, id);
+        if let Err(why) = g.java(self, name, data) {
+            let start = &data[..data.len().min(64)];
+            self.debug(|| format!("the server's packet {name} ({} bytes, first {start:02x?}) can't be read: {why}", data.len()));
+        }
+        self.game = Some(g);
     }
-    fn play(&mut self, _id: u16, _content: &[u8]) -> Result<(), crate::io::Bad> {
-        Ok(())
+    fn play(&mut self, id: u16, content: &[u8]) -> Result<(), crate::io::Bad> {
+        let Some(mut g) = self.game.take() else { return Ok(()) };
+        let r = g.bedrock(self, id, content);
+        self.game = Some(g);
+        r
+    }
+    /// Sends a packet to the server like a Java client.
+    pub fn to_java(&mut self, name: &str, content: JavaWriter) {
+        let id = self.java.c2s(name);
+        if id >= 0 {
+            self.actions.push(Do::Java(self.id, id, content.0));
+        }
     }
 }

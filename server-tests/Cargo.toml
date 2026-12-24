@@ -1,0 +1,29 @@
+[package]
+name = "server-tests"
+version = "0.0.0"
+edition = "2024"
+description = "Tests of the plugin in a real server, with made-up Bedrock clients"
+license = "MIT"
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+bedrock-client = { path = "../client" }
+gourd-bot = { git = "https://github.com/SoloHandCoder/gourd" }
+gourd-data = { git = "https://github.com/SoloHandCoder/gourd" }
+gourd-protocol = { git = "https://github.com/SoloHandCoder/gourd" }
+gourd-server = { git = "https://github.com/SoloHandCoder/gourd" }
+serde_json = "1"
+toml = "0.9"
+tracing-subscriber = "0.3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[workspace]

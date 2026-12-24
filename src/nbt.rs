@@ -1,5 +1,5 @@
 //! Tagged data. Java sends it big endian and without a name for the outermost value; Bedrock wants small numbers in few bytes.
-use crate::io::{Bad, Writer};
+use crate::io::{Bad, Reader, Writer};
 use crate::java::JavaReader;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +162,63 @@ impl Tag {
         Ok(String::from_utf16_lossy(&units))
     }
 
+    /// Reads the form that clients send.
+    pub fn read_network(r: &mut Reader) -> Result<Self, Bad> {
+        let kind = r.u8()?;
+        if kind == 0 {
+            return Ok(Self::map());
+        }
+        r.blob()?;
+        Self::read_client(r, kind, 0)
+    }
+    fn read_client(r: &mut Reader, kind: u8, depth: u32) -> Result<Self, Bad> {
+        if depth > DEPTH {
+            return Err("tags inside of each other without end");
+        }
+        let count = |r: &mut Reader, size: usize| -> Result<usize, Bad> {
+            let n = r.var()?.max(0) as usize;
+            if n.saturating_mul(size) > r.left() { Err("a list in it is too long") } else { Ok(n) }
+        };
+        Ok(match kind {
+            1 => Self::Byte(r.i8()?),
+            2 => Self::Short(r.i16()?),
+            3 => Self::Int(r.var()?),
+            4 => Self::Long(r.var64()?),
+            5 => Self::Float(r.f32()?),
+            6 => Self::Double(r.f64()?),
+            7 => {
+                let n = count(r, 1)?;
+                Self::Bytes(r.take(n)?.to_vec())
+            }
+            8 => Self::Text(r.str()?),
+            9 => {
+                let kind = r.u8()?;
+                let n = count(r, (kind != 0) as usize)?;
+                if kind == 0 { Self::List(vec![]) } else { Self::List((0..n).map(|_| Self::read_client(r, kind, depth + 1)).collect::<Result<_, _>>()?) }
+            }
+            10 => {
+                let mut m = vec![];
+                loop {
+                    let kind = r.u8()?;
+                    if kind == 0 {
+                        break Self::Map(m);
+                    }
+                    let name = r.str()?;
+                    m.push((name, Self::read_client(r, kind, depth + 1)?));
+                }
+            }
+            11 => {
+                let n = count(r, 1)?;
+                Self::Ints((0..n).map(|_| r.var()).collect::<Result<_, _>>()?)
+            }
+            12 => {
+                let n = count(r, 1)?;
+                Self::Longs((0..n).map(|_| r.var64()).collect::<Result<_, _>>()?)
+            }
+            _ => return Err("an unknown kind of tag"),
+        })
+    }
+
     /// The form in packets: names and lengths in few bytes, `Int` and `Long` as zigzag numbers.
     pub fn write_network(&self, w: &mut Writer) {
         w.u8(self.kind()).str("");
@@ -252,6 +309,7 @@ mod tests {
         t.write_network(&mut n);
         t.write_little(&mut l);
         assert_eq!(n.0, [10, 0, 1, 1, b'a', 5, 9, 1, b'l', 3, 4, 2, 1, 8, 1, b's', 2, b'h', b'i', 0]);
+        assert_eq!(Tag::read_network(&mut Reader(&n.0)).unwrap(), t);
         let little = [10, 0, 0, 1, 1, 0, b'a', 5, 9, 1, 0, b'l', 3, 2, 0, 0, 0, 1, 0, 0, 0, 255, 255, 255, 255, 8, 1, 0, b's', 2, 0, b'h', b'i', 0];
         assert_eq!(l.0, little);
     }

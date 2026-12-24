@@ -158,6 +158,10 @@ for i, (file, version) in enumerate(VERSIONS):
             missing[file, name, want in first] += 1
             n = first.get(want, first["info_update"])[0]
         blocks[name][i].append(n)
+    # item frames are blocks in Bedrock, one for each direction
+    for name in ("frame", "glow_frame"):
+        for facing in range(6):
+            blocks["bedrock:" + name][i].append(exact[name, frozen({"facing_direction": (3, facing), "item_frame_map_bit": (1, 0), "item_frame_photo_bit": (1, 0)})])
 print("blocks without an exact match:", dict(missing) or "none")
 
 data = listed(varint(v) + varint(len(palettes[v][0])) for _, v in VERSIONS)
@@ -357,3 +361,89 @@ for file, _ in VERSIONS:
 data = listed(text(n) + varint(i) for n, i in sorted(biome_ids.items()))
 data += b"".join(varint(len(p)) + p for p in [biome_packet, entity_packet, *driven])
 save("world.bin", data)
+
+# ---- lists of names: one line for each thing, words separated by tabs ----
+
+lines = []
+
+
+def line(*words):
+    lines.append("\t".join(str(w) for w in words))
+
+
+plain = lambda v: f"{v:g}" if isinstance(v, float) else v
+for name, to in json.loads((MAPPINGS / "sounds.json").read_text()).items():
+    how = to if isinstance(to, dict) else {"play_sound": to}
+    # the name in Bedrock, and what to multiply loudness and pitch with
+    line("sound", short(name), how["play_sound"], *[plain(float(how.get(k, 1))) for k in ("volume", "pitch") if len(how) > 1])
+for name, to in json.loads((MAPPINGS / "particles.json").read_text()).items():
+    for kind in ("bedrock_id", "level_event", "particle_type"):
+        # Geyser's own particles come with its resource pack, which this plugin doesn't have
+        if kind in to and not to[kind].startswith("geyser"):
+            line("particle", short(name), kind, to[kind])
+for name, to in json.loads((MAPPINGS / "map_decorations.json").read_text()).items():
+    line("marker", short(name), to["bedrock_id"], to.get("color", -1))
+
+
+def calls(chain):
+    """The parts of `.a(b).c(d)`"""
+    at = 0
+    while m := re.compile(r"\.\s*(?:<[\w<>, ?]+>)?(\w+)\(").search(chain, at):
+        at, depth = m.end(), 1
+        while depth:
+            depth += {"(": 1, ")": -1}.get(chain[at], 0)
+            at += 1
+        yield m[1], chain[m.end():at - 1].strip()
+
+
+def setter(call):
+    """What an entry of an entity's metadata is for"""
+    if m := re.search(r"::(?:set)?(\w+)$", call):
+        return re.sub(r"(?<!^)(?=[A-Z])", "_", m[1]).lower()
+    if m := re.search(r"EntityFlag\.(\w+)", call):
+        return "flag:" + m[1].lower()
+    if m := re.search(r"EntityDataTypes\.(\w+)", call):
+        return "data:" + m[1].lower()
+    return "pose" if "setPose" in call else "-"
+
+
+source = (GEYSER / "core/src/main/java/org/geysermc/geyser/entity/VanillaEntities.java").read_text()
+source = re.sub(r"/\*.*?\*/", "", re.sub(r"//[^\n]*", "", source[source.index("static {"):]), flags=re.S)
+size = lambda n: float(eval(n.lower().replace("f", "")))
+known_entities = {}
+for m in re.finditer(r"(\w+) = (\w+\s*\.(?:[^;]|;(?=[^\n]*\n\s*[\w}]*\s*\}?\)))*?\.build\([^;]*\));", source):
+    e = {"name": None, "id": None, "width": 0.0, "height": 0.0, "offset": 0.0, "data": []}
+    for call, value in calls(m[2]):
+        if call in ("inherited", "baseInherited"):
+            base = known_entities[value.split(",")[-1].strip()]
+            e |= {k: base[k] for k in ("width", "height", "offset")} | {"data": list(base["data"])}
+        elif call == "type":
+            e["name"] = value.split(".")[-1].lower()
+        elif call in ("width", "height", "offset"):
+            e[call] = size(value)
+        elif call == "heightAndWidth":
+            e["width"] = e["height"] = size(value)
+        elif call == "bedrockIdentifier":
+            e["id"] = short(value.strip('"'))
+        elif call == "bedrockDefinition":
+            same = value.split(".")[-1].lower()
+            e["id"] = {"evocation_illager": same, "armor_stand": same, "splash_potion": same}.get(same, same)
+        elif call == "addTranslator":
+            e["data"].append(setter(value))
+    known_entities[m[1]] = e
+    if e["name"]:
+        line("entity", e["name"], e["id"] or e["name"], *[plain(e[k]) for k in ("width", "height", "offset")], " ".join(e["data"]))
+
+for item in java_items:
+    n = json.loads((NEW / f"minecraft/components/item/{item}.json").read_text())["components"].get("minecraft:max_stack_size", 1)
+    if n != 64:
+        line("stack", item, n)
+source = (GEYSER / "core/src/main/java/org/geysermc/geyser/level/block/Blocks.java").read_text()
+for name, how in re.findall(r'new \w+\("(\w+)", builder\(\)(.*)', source):
+    time = re.search(r"destroyTime\((-?[\d.]+)", how)
+    line("block", name, plain(float(time[1])) if time else 0, int("requiresCorrectToolForDrops" in how))
+for name, items in json.loads((BEDROCK / "item_tags.26_30.json").read_text()).items():
+    if len(items) > 1:
+        line("tag", short(name), " ".join(sorted(short(i) for i in items)))
+print(Counter(l.split("\t")[0] for l in lines))
+save("names.bin", "\n".join(lines).encode())

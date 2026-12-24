@@ -1,6 +1,8 @@
 //! Everything the plugin does, without the plugin: UDP and TCP come in with the time, and what to do about it goes out as a
 //! list. So tests can run all of it without a server.
 use crate::auth::{Identity, Secret, ServiceKeys};
+use crate::data::Bedrock;
+use crate::game::Skins;
 use crate::host::{Ms, random};
 use crate::java::Java;
 use crate::nethernet::{self, NetherNet, Tcp};
@@ -77,6 +79,9 @@ pub struct Server {
     java: Rc<Java>,
     sessions: HashMap<u32, Session>,
     links: HashMap<Link, u32>,
+    /// What differs between the versions, for each version that somebody has used.
+    data: HashMap<u32, Rc<Bedrock>>,
+    skins: Skins,
     next: u32,
     now: Ms,
     /// Seconds since 1970 when `now` was 0.
@@ -96,6 +101,8 @@ impl Server {
             java,
             sessions: HashMap::new(),
             links: HashMap::new(),
+            data: HashMap::new(),
+            skins: Skins::default(),
             next: 1,
             now,
             epoch: 0,
@@ -227,7 +234,7 @@ impl Server {
         let how = if offer.is_some() { "NetherNet" } else { "RakNet" };
         self.debug(|| format!("{address}: connected over {how}, now player connection {id}"));
         self.links.insert(link, id);
-        self.sessions.insert(id, Session::new(id, link, address, offer, self.java.clone(), self.settings.clone(), self.now));
+        self.sessions.insert(id, Session::new(id, (link, address), offer, self.java.clone(), self.settings.clone(), self.skins.clone(), self.now));
     }
     fn message(&mut self, link: Link, data: &[u8]) {
         let time = self.time();
@@ -304,7 +311,8 @@ impl Server {
             let taken = |n: &str| self.sessions.values().any(|s| s.id != id && s.name.eq_ignore_ascii_case(n));
             let name = names::name(&self.settings.prefix, &who.name, uuid, taken);
             if let Some(s) = self.sessions.get_mut(&id) {
-                s.join(name, uuid);
+                let data = self.data.entry(s.protocol).or_insert_with(|| Rc::new(Bedrock::new(s.protocol, &self.java))).clone();
+                s.join(name, uuid, data);
             }
         }
     }

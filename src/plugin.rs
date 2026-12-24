@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 config! {
+    #[derive(PartialEq)]
     struct Config {
         /// Write every step of every connection into the log. Turn it on if someone can't join, and send the log along.
         debug: bool = false,
@@ -37,10 +38,9 @@ config! {
 }
 #[data]
 struct Start {
-    /// Checked by the main part; everything else is read from the settings again.
-    prefix: String,
+    /// The settings with what the main part corrected. Only the main part can read them.
+    config: Config,
     verify: bool,
-    players: u32,
 }
 #[data]
 enum Tell {
@@ -59,15 +59,14 @@ fn host_of(url: &str) -> Option<String> {
 
 #[plugin(name = "Geyser")]
 fn main(server: &mut Setup) -> Result {
-    let config = Config::load();
-    let mut prefix = config.prefix.clone();
+    let mut config = Config::load().clone();
     if !names::good_prefix(&config.prefix) {
         warn!(
             "\"{}\" can't be the prefix of Bedrock names, because Java players could have such names. Using \"{}\"",
             config.prefix,
             names::DEFAULT_PREFIX
         );
-        prefix = names::DEFAULT_PREFIX.into();
+        config.prefix = names::DEFAULT_PREFIX.into();
     }
     if !nethernet::a_moment_is_right() {
         return Err("this plugin was built with a Rust version that it doesn't work with. Take the finished file from its website".into());
@@ -88,7 +87,7 @@ fn main(server: &mut Setup) -> Result {
     if !server.needs(permits) {
         return Ok(());
     }
-    let worker = start_worker(run, Start { prefix, verify, players: 0 })?;
+    let worker = start_worker(run, Start { config, verify })?;
     let shown = shared(u32::MAX);
     server.every(ticks(20), move || {
         let n = players().len() as u32;
@@ -120,7 +119,7 @@ fn now() -> u64 {
 }
 
 fn run(worker: Worker, start: Start) -> Result {
-    let c = Config::load();
+    let c = start.config;
     let secret = match read_bytes(KEY_FILE).ok().and_then(|b| Secret::from_bytes(&b)) {
         Some(s) => s,
         None => {
@@ -132,7 +131,7 @@ fn run(worker: Worker, start: Start) -> Result {
     let settings = Settings {
         port: c.port,
         verify: start.verify,
-        prefix: start.prefix,
+        prefix: c.prefix.clone(),
         name: c.name.clone(),
         world: c.second_line.clone(),
         addresses: Some(c.public_address.trim().to_owned()).filter(|a| !a.is_empty()).into_iter().collect(),
@@ -141,7 +140,7 @@ fn run(worker: Worker, start: Start) -> Result {
     };
     let java = Rc::new(Java::new(&registry, block_states(), english_texts()));
     let mut core = Server::new(settings, secret, java, now(), unix_time());
-    core.set_players(start.players, c.max_players);
+    core.set_players(0, c.max_players);
     let udp = worker.listen_udp(c.port)?;
     let tcp = worker.listen_tcp(c.port)?;
     let part = Part { worker, server: shared(core), outside: shared(Outside::default()), udp: shared(udp) };
