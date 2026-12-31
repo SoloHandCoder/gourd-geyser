@@ -1,6 +1,6 @@
 [package]
 name = "gourd-geyser"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Lets Minecraft Bedrock Edition players join a Gourd server"
 repository = "https://github.com/SoloHandCoder/gourd-geyser"

@@ -73,18 +73,34 @@ pub struct Recipes {
 }
 /// Clients crash if they don't know anything for a furnace, says Geyser.
 const COOKING: [(&str, &str); 12] = [
-    ("raw_iron", "iron_ingot"), ("raw_gold", "gold_ingot"), ("raw_copper", "copper_ingot"), ("sand", "glass"), ("cobblestone", "stone"),
-    ("clay_ball", "brick"), ("beef", "cooked_beef"), ("porkchop", "cooked_porkchop"), ("chicken", "cooked_chicken"),
-    ("potato", "baked_potato"), ("kelp", "dried_kelp"), ("cactus", "green_dye"),
+    ("raw_iron", "iron_ingot"),
+    ("raw_gold", "gold_ingot"),
+    ("raw_copper", "copper_ingot"),
+    ("sand", "glass"),
+    ("cobblestone", "stone"),
+    ("clay_ball", "brick"),
+    ("beef", "cooked_beef"),
+    ("porkchop", "cooked_porkchop"),
+    ("chicken", "cooked_chicken"),
+    ("potato", "baked_potato"),
+    ("kelp", "dried_kelp"),
+    ("cactus", "green_dye"),
 ];
-const UPGRADES: [&str; 13] = [
-    "sword", "pickaxe", "axe", "shovel", "hoe", "spear", "helmet", "chestplate", "leggings", "boots", "horse_armor", "nautilus_armor", "",
-];
+const UPGRADES: [&str; 13] =
+    ["sword", "pickaxe", "axe", "shovel", "hoe", "spear", "helmet", "chestplate", "leggings", "boots", "horse_armor", "nautilus_armor", ""];
 /// Metals and gems for armor: Java's name, the color of the text, the item.
 const MATERIALS: [(&str, &str, &str); 11] = [
-    ("quartz", "§h", "quartz"), ("iron", "§i", "iron_ingot"), ("netherite", "§j", "netherite_ingot"), ("redstone", "§m", "redstone"),
-    ("copper", "§n", "copper_ingot"), ("gold", "§p", "gold_ingot"), ("emerald", "§q", "emerald"), ("diamond", "§s", "diamond"),
-    ("lapis", "§t", "lapis_lazuli"), ("amethyst", "§u", "amethyst_shard"), ("resin", "§v", "resin_brick"),
+    ("quartz", "§h", "quartz"),
+    ("iron", "§i", "iron_ingot"),
+    ("netherite", "§j", "netherite_ingot"),
+    ("redstone", "§m", "redstone"),
+    ("copper", "§n", "copper_ingot"),
+    ("gold", "§p", "gold_ingot"),
+    ("emerald", "§q", "emerald"),
+    ("diamond", "§s", "diamond"),
+    ("lapis", "§t", "lapis_lazuli"),
+    ("amethyst", "§u", "amethyst_shard"),
+    ("resin", "§v", "resin_brick"),
 ];
 /// Special recipes that the client has code for. These belong to the cartography table.
 const SPECIAL: [u128; 4] = [

@@ -38,7 +38,11 @@ impl Skin {
         let bytes = |k: &str| from_base64(text(k)).unwrap_or_default();
         let json = |k: &str, max: usize| {
             let t = String::from_utf8(bytes(k)).ok().filter(|t| t.len() <= max)?;
-            if t.trim().is_empty() || t.trim() == "null" { Some(String::new()) } else { serde_json::from_str::<serde::de::IgnoredAny>(&t).is_ok().then_some(t) }
+            if t.trim().is_empty() || t.trim() == "null" {
+                Some(String::new())
+            } else {
+                serde_json::from_str::<serde::de::IgnoredAny>(&t).is_ok().then_some(t)
+            }
         };
         let image = |k: &str| {
             let size = |side: &str| v[format!("{k}Image{side}")].as_u64().unwrap_or(0).min(4096) as u32;
@@ -98,13 +102,7 @@ impl Skin {
             fill(x, y, 16, 16, skin);
             fill(x, y + 4, 16, 5, shirt);
         }
-        Self {
-            id: format!("gourd-{who:032x}"),
-            patch: PLAIN.into(),
-            image: (64, 64, image),
-            engine: "0.0.0".into(),
-            ..Self::default()
-        }
+        Self { id: format!("gourd-{who:032x}"), patch: PLAIN.into(), image: (64, 64, image), engine: "0.0.0".into(), ..Self::default() }
     }
     fn write(&self, w: &mut Writer, protocol: u32) {
         let picture = |w: &mut Writer, (x, y, data): &(u32, u32, Vec<u8>)| _ = w.u32(*x).u32(*y).blob(data);

@@ -206,18 +206,42 @@ impl Game {
                 s.send(ids::Transfer, &w);
             }
             "sound" | "sound_entity" | "stop_sound" | "level_event" | "level_particles" | "explode" => self.effect(s, name, r)?,
-            "system_chat" | "player_chat" | "disguised_chat" | "set_title_text" | "set_subtitle_text" | "set_action_bar_text"
-            | "set_titles_animation" | "clear_titles" | "set_objective" | "set_display_objective" | "set_score" | "reset_score"
-            | "set_player_team" | "boss_event" | "commands" | "tab_list" | "player_combat_kill" | "update_advancements" => {
-                self.text(s, name, r)?
-            }
+            "system_chat"
+            | "player_chat"
+            | "disguised_chat"
+            | "set_title_text"
+            | "set_subtitle_text"
+            | "set_action_bar_text"
+            | "set_titles_animation"
+            | "clear_titles"
+            | "set_objective"
+            | "set_display_objective"
+            | "set_score"
+            | "reset_score"
+            | "set_player_team"
+            | "boss_event"
+            | "commands"
+            | "tab_list"
+            | "player_combat_kill"
+            | "update_advancements" => self.text(s, name, r)?,
             "player_info_update" | "player_info_remove" => self.player_list(s, name, r)?,
-            "set_health" | "set_experience" | "update_attributes" | "update_mob_effect" | "remove_mob_effect" => {
-                self.condition(s, name, r)?
-            }
-            "container_set_content" | "container_set_slot" | "container_set_data" | "set_cursor_item" | "set_player_inventory"
-            | "set_held_slot" | "open_screen" | "mount_screen_open" | "container_close" | "merchant_offers" | "cooldown" | "open_book"
-            | "open_sign_editor" | "block_changed_ack" | "map_item_data" | "pong_response" => self.window(s, name, r)?,
+            "set_health" | "set_experience" | "update_attributes" | "update_mob_effect" | "remove_mob_effect" => self.condition(s, name, r)?,
+            "container_set_content"
+            | "container_set_slot"
+            | "container_set_data"
+            | "set_cursor_item"
+            | "set_player_inventory"
+            | "set_held_slot"
+            | "open_screen"
+            | "mount_screen_open"
+            | "container_close"
+            | "merchant_offers"
+            | "cooldown"
+            | "open_book"
+            | "open_sign_editor"
+            | "block_changed_ack"
+            | "map_item_data"
+            | "pong_response" => self.window(s, name, r)?,
             "recipe_book_add" | "recipe_book_remove" | "update_recipes" => self.recipe_packet(s, name, r)?,
             _ => self.entity(s, name, r)?,
         }

@@ -4,9 +4,9 @@
 //! request is played on [`Inventory::view`], which is what the client believes to have, and sent to the server as clicks. When
 //! the server is done with all of them (it answers a ping then), what it says is compared with that, and the client gets what
 //! differs. So whatever the plugin or the client did wrong, the server's inventory is what counts in the end.
-use super::windows::Window;
 use super::Game;
 use super::blocks::act;
+use super::windows::Window;
 use crate::host::Ms;
 use crate::io::{Bad, Reader, Writer};
 use crate::items::{Shown, Stack};
@@ -135,7 +135,13 @@ fn read_action(r: &mut Reader, protocol: u32) -> Result<Action, Bad> {
     let kind = r.uvar()?;
     r.u8()?;
     // one kind was put in between
-    let kind = if protocol >= versions::V26_60 { kind } else if kind >= 16 { kind + 1 } else { kind };
+    let kind = if protocol >= versions::V26_60 {
+        kind
+    } else if kind >= 16 {
+        kind + 1
+    } else {
+        kind
+    };
     Ok(match kind {
         0 | 1 => Action::Move(r.u8()? as i32, read_ref(r)?, read_ref(r)?),
         2 => Action::Swap(read_ref(r)?, read_ref(r)?),
@@ -419,7 +425,13 @@ impl Game {
                     self.inventory.states.1 = state;
                     let crafter = w.menu.name == "crafter_3x3";
                     // the slots of the player come last, and a book on a lectern is alone
-                    let own = if crafter { 10 } else if list.len() < 37 { list.len() } else { list.len() - 36 };
+                    let own = if crafter {
+                        10
+                    } else if list.len() < 37 {
+                        list.len()
+                    } else {
+                        list.len() - 36
+                    };
                     self.inventory.truth.own.resize(own, Stack::default());
                 }
                 for (i, item) in list.into_iter().enumerate() {
@@ -435,7 +447,11 @@ impl Game {
             "container_set_slot" => {
                 let (window, state, slot) = (r.varint()?, r.varint()?, r.i16()?);
                 let item = Stack::read(&java, r)?;
-                if window == 0 { self.inventory.states.0 = state } else { self.inventory.states.1 = state }
+                if window == 0 {
+                    self.inventory.states.0 = state
+                } else {
+                    self.inventory.states.1 = state
+                }
                 if let Some(p) = self.place(window, slot as i32) {
                     self.inventory.truth.put(p, item);
                     self.compare(s);
@@ -699,7 +715,11 @@ impl Game {
                     let target = self.checked(*to)?.ok_or("nothing can be put there")?;
                     match self.checked(*from)? {
                         Some(p) => {
-                            if creative { self.move_freely(p, target, *n)? } else { self.move_items(s, p, target, *n)? }
+                            if creative {
+                                self.move_freely(p, target, *n)?
+                            } else {
+                                self.move_items(s, p, target, *n)?
+                            }
                             used.extend([p, target]);
                             touched.push((p, *from));
                         }
@@ -810,7 +830,11 @@ impl Game {
         let left = |g: &mut Self, s: &mut Session, p: Place| g.click_slot(s, p, 0, 0);
         let right = |g: &mut Self, s: &mut Session, p: Place, n: i32| (0..n).for_each(|_| g.click_slot(s, p, 1, 0));
         if from == Place::Cursor {
-            if n == a.count { left(self, s, to) } else { right(self, s, to, n) }
+            if n == a.count {
+                left(self, s, to)
+            } else {
+                right(self, s, to, n)
+            }
             return Ok(());
         }
         if let Some(p) = around {

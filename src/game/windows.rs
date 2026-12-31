@@ -5,12 +5,12 @@
 use super::Game;
 use super::looks::{self, Data, data};
 use crate::host::Ms;
+use crate::ids;
 use crate::io::{Bad, Reader, Writer};
 use crate::items::{ENCHANTMENTS, Stack};
 use crate::java::{Java, JavaReader, JavaWriter};
 use crate::nbt::Tag;
 use crate::session::Session;
-use crate::ids;
 use std::collections::BTreeMap;
 
 /// One of Java's kinds of windows.
@@ -322,7 +322,8 @@ impl Game {
             self.update_block(s, *p, show, 0);
             let id: String = block.split('_').map(|w| w[..1].to_uppercase() + &w[1..]).collect();
             let id = if block == "enchanting_table" { "EnchantTable".into() } else { id };
-            let mut t = Tag::map().with("id", id).with("x", p[0]).with("y", p[1]).with("z", p[2]).with("CustomName", title.as_str()).with("isMovable", 1i8);
+            let mut t =
+                Tag::map().with("id", id).with("x", p[0]).with("y", p[1]).with("z", p[2]).with("CustomName", title.as_str()).with("isMovable", 1i8);
             if fake.len() == 2 {
                 let other = fake[1 - i];
                 t = t.with("pairx", other[0]).with("pairz", other[2]).with("pairlead", i as i8);

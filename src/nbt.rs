@@ -194,7 +194,11 @@ impl Tag {
             9 => {
                 let kind = r.u8()?;
                 let n = count(r, (kind != 0) as usize)?;
-                if kind == 0 { Self::List(vec![]) } else { Self::List((0..n).map(|_| Self::read_client(r, kind, depth + 1)).collect::<Result<_, _>>()?) }
+                if kind == 0 {
+                    Self::List(vec![])
+                } else {
+                    Self::List((0..n).map(|_| Self::read_client(r, kind, depth + 1)).collect::<Result<_, _>>()?)
+                }
             }
             10 => {
                 let mut m = vec![];
@@ -231,7 +235,11 @@ impl Tag {
     }
     fn write(&self, w: &mut Writer, network: bool) {
         let int = |w: &mut Writer, n: i32| {
-            if network { w.var(n) } else { w.i32(n) };
+            if network {
+                w.var(n)
+            } else {
+                w.i32(n)
+            };
         };
         let text = |w: &mut Writer, s: &str| match network {
             true => _ = w.str(s),
@@ -278,7 +286,11 @@ impl Tag {
             Self::Longs(l) => {
                 int(w, l.len() as i32);
                 for n in l {
-                    if network { w.var64(*n) } else { w.i64(*n) };
+                    if network {
+                        w.var64(*n)
+                    } else {
+                        w.i64(*n)
+                    };
                 }
             }
         }

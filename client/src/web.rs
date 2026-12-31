@@ -45,7 +45,8 @@ pub fn sign(sdp: &str, account: &Account) -> String {
     let signed = es384(&account.key, json!({ "alg": "ES384" }), &prints(sdp));
     let (head, rest) = signed.split_once('.').unwrap();
     let assertion = json!({ "token": account.token, "fingerprints": format!("{head}..{}", rest.split_once('.').unwrap().1) });
-    let envelope = json!({ "idp": { "domain": "authorization.franchise.minecraft-services.net", "protocol": "default" }, "assertion": assertion.to_string() });
+    let envelope =
+        json!({ "idp": { "domain": "authorization.franchise.minecraft-services.net", "protocol": "default" }, "assertion": assertion.to_string() });
     let at = sdp.find("m=").unwrap();
     format!("{}a=identity:{}\r\n{}", &sdp[..at], BASE64_STANDARD.encode(envelope.to_string()), &sdp[at..])
 }

@@ -248,7 +248,11 @@ impl Game {
                 let java = s.java.clone();
                 // animals with a chest or a saddle have a window of their own
                 match self.vehicle(&java) {
-                    Some((_, k)) if ["horse", "donkey", "mule", "llama", "camel", "nautilus", "chest_boat", "chest_raft"].iter().any(|n| k.name.ends_with(n)) => {
+                    Some((_, k))
+                        if ["horse", "donkey", "mule", "llama", "camel", "nautilus", "chest_boat", "chest_raft"]
+                            .iter()
+                            .any(|n| k.name.ends_with(n)) =>
+                    {
                         s.to_java("player_command", JavaWriter::new().varint(self.me).varint(5).varint(0));
                     }
                     _ => self.open_own(s),

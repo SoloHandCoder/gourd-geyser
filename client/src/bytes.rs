@@ -14,7 +14,13 @@ impl<'a> In<'a> {
         &self.all[self.at..]
     }
     pub fn raw(&mut self, n: usize) -> &'a [u8] {
-        assert!(self.at + n <= self.all.len(), "wanted {n} bytes at {} of {}: {:02x?}", self.at, self.all.len(), &self.all[..self.all.len().min(200)]);
+        assert!(
+            self.at + n <= self.all.len(),
+            "wanted {n} bytes at {} of {}: {:02x?}",
+            self.at,
+            self.all.len(),
+            &self.all[..self.all.len().min(200)]
+        );
         self.at += n;
         &self.all[self.at - n..self.at]
     }

@@ -1,7 +1,7 @@
 //! What the player does with keys, fingers and sticks: moving, sneaking, flying.
+use super::Game;
 use super::looks::flag;
 use super::start::EYES;
-use super::Game;
 use crate::io::{Bad, Reader, Writer};
 use crate::java::JavaWriter;
 use crate::session::Session;
@@ -47,7 +47,16 @@ impl Input {
         }
     }
     pub fn size(&self) -> (f32, f32) {
-        (0.6, if self.swimming || self.crawling { 0.6 } else if self.sneaking { 1.5 } else { 1.8 })
+        (
+            0.6,
+            if self.swimming || self.crawling {
+                0.6
+            } else if self.sneaking {
+                1.5
+            } else {
+                1.8
+            },
+        )
     }
 }
 /// Bedrock counts in short numbers. 0.3 must not become 0.30000001, or the player would be inside of the wall.

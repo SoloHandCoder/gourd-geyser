@@ -21,7 +21,8 @@ const withIdentity = (sdp) => {
   return sdp.replace("m=", line + "m=");
 };
 
-const browser = await chromium.launch();
+// the game doesn't hide its addresses behind made-up names, as browsers do
+const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns"] });
 const page = await browser.newPage();
 page.on("console", (m) => console.log("page:", m.text()));
 const offer = await page.evaluate(async () => {

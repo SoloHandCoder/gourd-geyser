@@ -1,13 +1,26 @@
 //! Java's texts are trees with colors, styles and keys to translate. Bedrock's are plain, with `§` codes.
-use crate::java::{Java, JavaReader};
 use crate::io::Bad;
+use crate::java::{Java, JavaReader};
 use crate::nbt::Tag;
 use std::fmt::Write;
 
 const COLORS: [(&str, u32); 16] = [
-    ("black", 0x000000), ("dark_blue", 0x0000AA), ("dark_green", 0x00AA00), ("dark_aqua", 0x00AAAA), ("dark_red", 0xAA0000),
-    ("dark_purple", 0xAA00AA), ("gold", 0xFFAA00), ("gray", 0xAAAAAA), ("dark_gray", 0x555555), ("blue", 0x5555FF), ("green", 0x55FF55),
-    ("aqua", 0x55FFFF), ("red", 0xFF5555), ("light_purple", 0xFF55FF), ("yellow", 0xFFFF55), ("white", 0xFFFFFF),
+    ("black", 0x000000),
+    ("dark_blue", 0x0000AA),
+    ("dark_green", 0x00AA00),
+    ("dark_aqua", 0x00AAAA),
+    ("dark_red", 0xAA0000),
+    ("dark_purple", 0xAA00AA),
+    ("gold", 0xFFAA00),
+    ("gray", 0xAAAAAA),
+    ("dark_gray", 0x555555),
+    ("blue", 0x5555FF),
+    ("green", 0x55FF55),
+    ("aqua", 0x55FFFF),
+    ("red", 0xFF5555),
+    ("light_purple", 0xFF55FF),
+    ("yellow", 0xFFFF55),
+    ("white", 0xFFFFFF),
 ];
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Style {
@@ -107,7 +120,13 @@ impl Out<'_> {
             let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
             let (which, tail) = match after[digits..].strip_prefix("$s") {
                 Some(tail) if digits > 0 => (after[..digits].parse::<usize>().ok().and_then(|n| n.checked_sub(1)), tail),
-                _ if after.starts_with(['s', 'd']) => (Some({ next += 1; next - 1 }), &after[1..]),
+                _ if after.starts_with(['s', 'd']) => (
+                    Some({
+                        next += 1;
+                        next - 1
+                    }),
+                    &after[1..],
+                ),
                 _ => {
                     self.put("%", style);
                     (None, after.strip_prefix('%').unwrap_or(after))
@@ -159,8 +178,14 @@ mod tests {
         let mut t = Tag::from("aaaaaaaaaa");
         for _ in 0..39 {
             t = Tag::List(vec![t.clone(), t.clone()]);
-            if let Tag::List(l) = &t && l.len() > 40 { break }
-            if java.show(&t).len() > 5000 { break }
+            if let Tag::List(l) = &t
+                && l.len() > 40
+            {
+                break;
+            }
+            if java.show(&t).len() > 5000 {
+                break;
+            }
         }
         assert!(java.show(&Tag::List(vec![t.clone(); 40])).len() < LONGEST + 100);
     }

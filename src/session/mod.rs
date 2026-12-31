@@ -2,11 +2,11 @@
 pub mod login;
 
 use crate::auth::{Identity, ServiceKeys};
+use crate::data::Bedrock;
+use crate::game::{Game, Skins};
 use crate::host::Ms;
 use crate::ids;
 use crate::io::Writer;
-use crate::data::Bedrock;
-use crate::game::{Game, Skins};
 use crate::java::{Java, JavaWriter};
 use crate::server::{Do, Join, Link, Settings};
 use crate::wire::{Packet, Wire};
@@ -60,7 +60,15 @@ pub struct Session {
     pub skins: Skins,
 }
 impl Session {
-    pub fn new(id: u32, (link, address): (Link, SocketAddr), offer: Option<Identity>, java: Rc<Java>, settings: Settings, skins: Skins, now: Ms) -> Self {
+    pub fn new(
+        id: u32,
+        (link, address): (Link, SocketAddr),
+        offer: Option<Identity>,
+        java: Rc<Java>,
+        settings: Settings,
+        skins: Skins,
+        now: Ms,
+    ) -> Self {
         Self {
             id,
             link,

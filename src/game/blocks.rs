@@ -2,11 +2,11 @@
 use super::Game;
 use super::effects::event;
 use crate::host::Ms;
+use crate::ids;
 use crate::io::{Bad, Reader, Writer};
 use crate::java::{Java, JavaReader, JavaWriter, State};
 use crate::nbt::Tag;
 use crate::session::Session;
-use crate::ids;
 use std::collections::HashMap;
 
 /// What Java calls the things a player does to a block.
@@ -62,8 +62,34 @@ fn best_tool(name: &str, needs: bool) -> &'static str {
         "shovel"
     } else if has(&["leaves", "hay_block", "sponge", "wart", "shroomlight", "sculk", "moss", "kelp_block", "target"]) {
         "hoe"
-    } else if has(&["log", "wood", "planks", "stem", "hyphae", "chest", "barrel", "crafting", "bookshelf", "ladder", "sign", "pumpkin", "melon", "bamboo", "lectern", "loom", "campfire", "banner", "beehive", "oak", "birch", "spruce", "jungle", "acacia", "cherry", "mangrove"])
-        && !needs
+    } else if has(&[
+        "log",
+        "wood",
+        "planks",
+        "stem",
+        "hyphae",
+        "chest",
+        "barrel",
+        "crafting",
+        "bookshelf",
+        "ladder",
+        "sign",
+        "pumpkin",
+        "melon",
+        "bamboo",
+        "lectern",
+        "loom",
+        "campfire",
+        "banner",
+        "beehive",
+        "oak",
+        "birch",
+        "spruce",
+        "jungle",
+        "acacia",
+        "cherry",
+        "mangrove",
+    ]) && !needs
     {
         "axe"
     } else if needs || has(&["ice", "piston", "furnace", "rail", "iron", "copper", "stone"]) {

@@ -44,7 +44,18 @@ impl Net {
         let mut server = Server::new(settings, Secret::new(), java.into(), 0, time);
         server.keys = ServiceKeys::read(ISSUER, &service().keys());
         assert!(server.keys.is_some());
-        Self { server, clients: vec![], start: Instant::now(), trouble: 0, late: vec![], done: vec![], addresses: 0, attacker: None, slowest: Duration::ZERO, quiet: false }
+        Self {
+            server,
+            clients: vec![],
+            start: Instant::now(),
+            trouble: 0,
+            late: vec![],
+            done: vec![],
+            addresses: 0,
+            attacker: None,
+            slowest: Duration::ZERO,
+            quiet: false,
+        }
     }
     pub fn now(&self) -> u64 {
         self.start.elapsed().as_millis() as u64

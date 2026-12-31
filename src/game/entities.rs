@@ -1,6 +1,6 @@
 //! Everything that moves, and the player's own body.
-use super::looks::{self, Around, Data, Looks, data, flag};
 use super::Game;
+use super::looks::{self, Around, Data, Looks, data, flag};
 use crate::io::{Bad, Writer};
 use crate::items::{Shown, Stack};
 use crate::java::{Java, JavaReader, JavaWriter};
@@ -105,10 +105,43 @@ impl Default for Body {
 /// Bedrock's numbers of the effects, by Java's name.
 fn effect(name: &str) -> i32 {
     const NAMES: [&str; 37] = [
-        "", "speed", "slowness", "haste", "mining_fatigue", "strength", "instant_health", "instant_damage", "jump_boost", "nausea",
-        "regeneration", "resistance", "fire_resistance", "water_breathing", "invisibility", "blindness", "night_vision", "hunger",
-        "weakness", "poison", "wither", "health_boost", "absorption", "saturation", "levitation", "", "conduit_power", "slow_falling",
-        "bad_omen", "hero_of_the_village", "darkness", "trial_omen", "wind_charged", "weaving", "oozing", "infested", "raid_omen",
+        "",
+        "speed",
+        "slowness",
+        "haste",
+        "mining_fatigue",
+        "strength",
+        "instant_health",
+        "instant_damage",
+        "jump_boost",
+        "nausea",
+        "regeneration",
+        "resistance",
+        "fire_resistance",
+        "water_breathing",
+        "invisibility",
+        "blindness",
+        "night_vision",
+        "hunger",
+        "weakness",
+        "poison",
+        "wither",
+        "health_boost",
+        "absorption",
+        "saturation",
+        "levitation",
+        "",
+        "conduit_power",
+        "slow_falling",
+        "bad_omen",
+        "hero_of_the_village",
+        "darkness",
+        "trial_omen",
+        "wind_charged",
+        "weaving",
+        "oozing",
+        "infested",
+        "raid_omen",
     ];
     // one that only Bedrock has is at 25: a deadlier poison
     NAMES.iter().position(|n| *n == name).unwrap_or(0) as i32
@@ -179,8 +212,20 @@ fn sits(rider: &Kind, baby: bool) -> f32 {
         "allay" | "vex" => 0.4,
         "skeleton" | "stray" | "wither_skeleton" | "bogged" | "parched" | "frostbite" => -0.6,
         "armor_stand" | "endermite" | "silverfish" => 0.1,
-        "piglin" | "piglin_brute" | "zombified_piglin" => if baby { -0.05 } else { -0.45 },
-        "zombie" | "husk" | "drowned" | "zombie_villager" => if baby { 0.0 } else { -0.45 },
+        "piglin" | "piglin_brute" | "zombified_piglin" => {
+            if baby {
+                -0.05
+            } else {
+                -0.45
+            }
+        }
+        "zombie" | "husk" | "drowned" | "zombie_villager" => {
+            if baby {
+                0.0
+            } else {
+                -0.45
+            }
+        }
         "evoker" | "illusioner" | "pillager" | "ravager" | "vindicator" | "witch" => -0.45,
         // animals
         _ if rider.data.get(17).is_some_and(|d| d == "baby") && !rider.name.contains("villager") => 0.14,
@@ -991,12 +1036,46 @@ impl Game {
 /// Bedrock's name for a painting, and its size in blocks.
 fn painting(name: &str) -> (String, i32, i32) {
     const SIZES: [(&str, i32, i32); 40] = [
-        ("wanderer", 1, 2), ("graham", 1, 2), ("prairie_ride", 1, 2), ("pool", 2, 1), ("courbet", 2, 1), ("sunset", 2, 1), ("sea", 2, 1),
-        ("creebet", 2, 1), ("match", 2, 2), ("bust", 2, 2), ("stage", 2, 2), ("void", 2, 2), ("skull_and_roses", 2, 2), ("wither", 2, 2),
-        ("earth", 2, 2), ("wind", 2, 2), ("water", 2, 2), ("fire", 2, 2), ("baroque", 2, 2), ("humble", 2, 2), ("fighters", 4, 2),
-        ("changing", 4, 2), ("finding", 4, 2), ("lowmist", 4, 2), ("passage", 4, 2), ("skeleton", 4, 3), ("donkey_kong", 4, 3),
-        ("pointer", 4, 4), ("pigscene", 4, 4), ("burning_skull", 4, 4), ("unpacked", 4, 4), ("orb", 4, 4), ("backyard", 3, 4),
-        ("pond", 3, 4), ("bouquet", 3, 3), ("cavebird", 3, 3), ("cotan", 3, 3), ("endboss", 3, 3), ("fern", 3, 3), ("owlemons", 3, 3),
+        ("wanderer", 1, 2),
+        ("graham", 1, 2),
+        ("prairie_ride", 1, 2),
+        ("pool", 2, 1),
+        ("courbet", 2, 1),
+        ("sunset", 2, 1),
+        ("sea", 2, 1),
+        ("creebet", 2, 1),
+        ("match", 2, 2),
+        ("bust", 2, 2),
+        ("stage", 2, 2),
+        ("void", 2, 2),
+        ("skull_and_roses", 2, 2),
+        ("wither", 2, 2),
+        ("earth", 2, 2),
+        ("wind", 2, 2),
+        ("water", 2, 2),
+        ("fire", 2, 2),
+        ("baroque", 2, 2),
+        ("humble", 2, 2),
+        ("fighters", 4, 2),
+        ("changing", 4, 2),
+        ("finding", 4, 2),
+        ("lowmist", 4, 2),
+        ("passage", 4, 2),
+        ("skeleton", 4, 3),
+        ("donkey_kong", 4, 3),
+        ("pointer", 4, 4),
+        ("pigscene", 4, 4),
+        ("burning_skull", 4, 4),
+        ("unpacked", 4, 4),
+        ("orb", 4, 4),
+        ("backyard", 3, 4),
+        ("pond", 3, 4),
+        ("bouquet", 3, 3),
+        ("cavebird", 3, 3),
+        ("cotan", 3, 3),
+        ("endboss", 3, 3),
+        ("fern", 3, 3),
+        ("owlemons", 3, 3),
     ];
     let (w, h) = match name {
         "sunflowers" | "tides" | "dennis" => (3, 3),

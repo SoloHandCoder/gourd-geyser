@@ -236,9 +236,7 @@ fn variant(java: &Java, kind: &str, n: i32) -> i32 {
     let base = if kind == "mooshroom" { "" } else { kind };
     let Some(name) = java.variants.get(base).and_then(|l| l.get(n as usize)) else { return n };
     let order: &[&str] = match kind {
-        "cat" => {
-            &["white", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "tabby", "all_black", "jellie"]
-        }
+        "cat" => &["white", "black", "red", "siamese", "british_shorthair", "calico", "persian", "ragdoll", "tabby", "all_black", "jellie"],
         "wolf" => &["pale", "ashen", "black", "chestnut", "rusty", "snowy", "spotted", "striped", "woods"],
         "frog" => &["temperate", "cold", "warm"],
         _ => &["temperate", "warm", "cold"],
@@ -509,7 +507,13 @@ pub fn apply(e: &mut Entity, a: &Around, index: u8, v: &Value) -> bool {
             l.flag(f::TAMED, bit(2));
             l.flag(f::EATING, bit(16));
             l.flag(f::STANDING, bit(32));
-            let mouth = if bit(64) { 0x80 } else if bit(16) { 0x20 } else { 0 };
+            let mouth = if bit(64) {
+                0x80
+            } else if bit(16) {
+                0x20
+            } else {
+                0
+            };
             l.set(data::HORSE_FLAGS, Data::Long(mouth));
         }
         "horse_variant" => {

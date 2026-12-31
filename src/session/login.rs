@@ -1,9 +1,9 @@
 //! From the first packet to the point where the player may enter: version, compression, account, encryption, resource packs.
 use super::{Session, Step};
 use crate::auth::{self, ServiceKeys};
+use crate::game::Skin;
 use crate::io::{Bad, Reader, Writer};
 use crate::{ids, versions};
-use crate::game::Skin;
 use serde_json::Value;
 use std::rc::Rc;
 

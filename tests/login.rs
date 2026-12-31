@@ -34,7 +34,11 @@ fn over_a_bad_network() {
         net.trouble = if i == 0 { 8 } else { 15 };
         let mut a = Account::real(service(), &format!("Far{i}"), 1 + i);
         a.client["SkinData"] = json!("QUJD".repeat(100_000));
-        if i == 0 { net.web(a, 2259).unwrap() } else { net.rak(a, 2193) };
+        if i == 0 {
+            net.web(a, 2259).unwrap()
+        } else {
+            net.rak(a, 2193)
+        };
         net.joined(1);
     }
 }
@@ -101,7 +105,10 @@ fn cheaters() -> Vec<(&'static str, Account)> {
     vec![
         ("no account", Account::pretender("Victim", json!({ "xid": "77" }))),
         ("no account, says it has one", {
-            let mut a = Account::pretender("Victim", json!({ "xid": "77", "iss": common::ISSUER, "sub": "x", "aud": "api://auth-minecraft-services/multiplayer" }));
+            let mut a = Account::pretender(
+                "Victim",
+                json!({ "xid": "77", "iss": common::ISSUER, "sub": "x", "aud": "api://auth-minecraft-services/multiplayer" }),
+            );
             a.login = a.login.replace("\"AuthenticationType\":2", "\"AuthenticationType\":0");
             a
         }),
@@ -279,6 +286,23 @@ fn the_server_keeps_its_key() {
         web::server_key(&net.post(at, &w.offer).1)
     };
     assert_eq!(key(), key());
+}
+#[test]
+fn a_game_on_the_same_computer() {
+    // it doesn't look for WebRTC connections at 127.0.0.1, so it has to hear of an address in the network
+    let mut net = Net::new(|_| ());
+    let here = "192.168.0.5:50000".parse().unwrap();
+    let Way::Web(w) = Client::web(here, Account::real(service(), "Steve", 5), 2259).way else { unreachable!() };
+    let request = format!("POST /v1/join/1 HTTP/1.1\r\nHost: localhost:19132\r\nContent-Length: {}\r\n\r\n{}", w.offer.len(), w.offer);
+    let told = |answer: (u16, String)| {
+        assert_eq!(answer.0, 200);
+        answer.1.contains(" 192.168.0.5 19132 typ host")
+    };
+    for from in ["127.0.0.1:9", "[::1]:9", "[::ffff:127.0.0.1]:9"] {
+        assert!(told(net.http(from.parse().unwrap(), &request)), "{from}");
+    }
+    // the address of a game elsewhere isn't ours
+    assert!(!told(net.http("198.51.100.9:9".parse().unwrap(), &request)));
 }
 #[test]
 fn half_open_connections_cost_nothing() {

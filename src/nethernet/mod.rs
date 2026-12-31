@@ -224,6 +224,11 @@ impl NetherNet {
         if let Some(ip) = c.local {
             add(ip.to_canonical().to_string(), rules.port);
         }
+        // A game on this computer sends from its address in the network, and Windows lets no such packet through to 127.0.0.1.
+        // But that address is ours, too.
+        if c.from.ip().to_canonical().is_loopback() {
+            offer.addresses.iter().filter(|ip| !ip.is_loopback()).for_each(|ip| add(ip.to_string(), rules.port));
+        }
         if let Some((name, port)) = host
             && name.parse::<IpAddr>().is_err()
         {
