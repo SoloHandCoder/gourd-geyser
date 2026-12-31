@@ -1,0 +1,26 @@
+# Connects a WebRTC client to the plugin's NetherNet part on real Windows and Linux, also by "localhost".
+name: Connection test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connect:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          python -m pip install -q aiortc
+          cargo build --example echo
+      - name: Connect
+        run: |
+          ./target/debug/examples/echo 25722 & sleep 3
+          for host in localhost 127.0.0.1; do python tools/check_aiortc.py $host:25722; done

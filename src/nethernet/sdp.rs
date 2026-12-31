@@ -1,5 +1,6 @@
 //! SDP: the text in which a client says how it wants to be connected, and ours in return.
 use std::fmt::Write;
+use std::net::IpAddr;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
@@ -9,6 +10,8 @@ pub struct Offer {
     mid: String,
     /// The biggest message it takes.
     pub max_message: usize,
+    /// The client's own addresses in its network.
+    pub addresses: Vec<IpAddr>,
 }
 impl Offer {
     pub fn read(text: &str) -> Result<Self, String> {
@@ -29,7 +32,12 @@ impl Offer {
         let hash = hash.filter(|(kind, _)| kind.eq_ignore_ascii_case("sha-256")).find_map(|(_, h)| fingerprint(h));
         let max = value("max-message-size:").and_then(|v| v.parse().ok()).unwrap_or(65536);
         let fingerprint = hash.ok_or("the offer has no SHA-256 fingerprint")?;
-        Ok(Self { user: user.into(), fingerprint, mid: mid.into(), max_message: if max == 0 { usize::MAX } else { max } })
+        // a=candidate:1 1 udp 2130706431 192.168.0.5 50000 typ host
+        let addresses = text.lines().filter_map(|l| l.strip_prefix("a=candidate:")).filter(|l| l.contains(" typ host"));
+        let mut addresses: Vec<IpAddr> = addresses.filter_map(|l| l.split(' ').nth(4)?.parse().ok()).take(32).collect();
+        addresses.sort_by_key(IpAddr::is_ipv6); // servers rarely listen there
+        addresses.truncate(8);
+        Ok(Self { user: user.into(), fingerprint, mid: mid.into(), max_message: if max == 0 { usize::MAX } else { max }, addresses })
     }
 }
 fn fingerprint(text: &str) -> Option<[u8; 32]> {
@@ -77,10 +85,20 @@ mod tests {
         let hash = ["AB"; 32].join(":");
         let text = format!(
             "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=ice-ufrag:abcd\r\n\
-             a=fingerprint:sha-256 {hash}\r\na=setup:actpass\r\na=mid:data\r\na=max-message-size:262144\r\n"
+             a=fingerprint:sha-256 {hash}\r\na=setup:actpass\r\na=mid:data\r\na=max-message-size:262144\r\n\
+             a=candidate:1 1 udp 2130706431 192.168.0.5 50000 typ host\r\na=candidate:2 1 udp 1 x.local 50000 typ host\r\na=candidate:3\r\n"
         );
         let o = Offer::read(&text).unwrap();
-        assert_eq!(o, Offer { user: "abcd".into(), fingerprint: [0xab; 32], mid: "data".into(), max_message: 262_144 });
+        assert_eq!(
+            o,
+            Offer {
+                user: "abcd".into(),
+                fingerprint: [0xab; 32],
+                mid: "data".into(),
+                max_message: 262_144,
+                addresses: vec![[192, 168, 0, 5].into()]
+            }
+        );
         assert!(Offer::read(&text.replace(":AB", "")).is_err() && Offer::read(&text.replace("actpass", "passive")).is_err());
         assert!(Offer::read("").is_err() && Offer::read(&text.replace("ice-ufrag:abcd", "x")).is_err());
         let a = Answer { user: "u", password: "p", fingerprint: [1; 32], addresses: &[("10.0.0.1".into(), 19132)] };

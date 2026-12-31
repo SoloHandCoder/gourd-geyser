@@ -281,6 +281,23 @@ fn the_server_keeps_its_key() {
     assert_eq!(key(), key());
 }
 #[test]
+fn a_game_on_the_same_computer() {
+    // it doesn't look for WebRTC connections at 127.0.0.1, so it has to hear of an address in the network
+    let mut net = Net::new(|_| ());
+    let here = "192.168.0.5:50000".parse().unwrap();
+    let Way::Web(w) = Client::web(here, Account::real(service(), "Steve", 5), 2259).way else { unreachable!() };
+    let request = format!("POST /v1/join/1 HTTP/1.1\r\nHost: localhost:19132\r\nContent-Length: {}\r\n\r\n{}", w.offer.len(), w.offer);
+    let told = |answer: (u16, String)| {
+        assert_eq!(answer.0, 200);
+        answer.1.contains(" 192.168.0.5 19132 typ host")
+    };
+    for from in ["127.0.0.1:9", "[::1]:9", "[::ffff:127.0.0.1]:9"] {
+        assert!(told(net.http(from.parse().unwrap(), &request)), "{from}");
+    }
+    // the address of a game elsewhere isn't ours
+    assert!(!told(net.http("198.51.100.9:9".parse().unwrap(), &request)));
+}
+#[test]
 fn half_open_connections_cost_nothing() {
     let mut net = Net::new(|_| ());
     // a faked sender address can't answer with the cookie

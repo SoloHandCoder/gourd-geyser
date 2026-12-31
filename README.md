@@ -113,6 +113,7 @@ a public page. Turn it off again afterwards, because it gets big.
 | `can't get the keys for Xbox logins` | The server can't reach Microsoft. Until it can, nobody can join. |
 | *Your Xbox account couldn't be checked* | Sign in to Minecraft on the phone. Is the clock of the server right? |
 | Asking for the server works, joining doesn't | With `debug = true`, look for `told it to use UDP at`. If this isn't an address that the phone can reach, set `public_address`. |
+| Code word *Door* (error 83) | The game asked for the server, but its UDP packets don't arrive. Is the port open for UDP? On the same computer, this happened with `localhost` before version 0.1.1: update, or use an address like `192.168.0.5`. |
 | `can't be read` in the log | A mistake in this plugin. Please report the whole line. |
 
 ## What works

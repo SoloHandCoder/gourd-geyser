@@ -1,6 +1,7 @@
 # What was tested, and what wasn't
 
-**No real Bedrock client has ever connected.** None can run where this was made. What follows makes mistakes less likely, but it
+**No real Bedrock client has played yet.** One on Windows got as far as the answer to its offer (version 0.1.0, by `localhost`). None can run
+where this was made. What follows makes mistakes less likely, but it
 can't replace a phone.
 
 ## The test client
@@ -31,7 +32,8 @@ cd server-tests && cargo test
 - **CloudburstMC's library**, which servers and Geyser use with real clients: its reader takes all packets of all five protocols,
   about 25,000, and writes the same ones again except for the order of entity data.
 - **aiortc** and **Chromium** (the WebRTC code that Mojang uses is Chromium's) connect to our NetherNet and send megabytes in both
-  directions: `tools/check_aiortc.py`, `tools/check_chromium.mjs`.
+  directions: `tools/check_aiortc.py`, `tools/check_chromium.mjs`. The workflow *Connection test* does the first one on real Windows, where
+  `localhost` needs care: a program there can't send from its address in the network to `127.0.0.1`.
 
 These programs check the *form* of packets. They don't say if a game shows the right thing for them.
 
